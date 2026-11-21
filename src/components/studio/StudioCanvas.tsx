@@ -47,6 +47,12 @@ import {
 
 import { UmlMarkers } from '../canvas/UmlMarkers'
 import { UML_NODE_TYPES, UML_EDGE_TYPES } from '../canvas/nodeRegistry'
+import {
+  getNodeDimensions,
+  expandIdsWithBoundaryChildren,
+} from './canvasHelpers'
+import { getDefaultNodeBox, buildInitialNodeData } from './nodeFactory'
+import { buildStudioCommands } from './buildStudioCommands'
 import { StudioToolbar } from './StudioToolbar'
 import { StudioBottomDock } from './StudioBottomDock'
 import { StudioInspector } from './StudioInspector'
@@ -125,84 +131,6 @@ interface EdgeContextMenuState {
   edgeId: string
   clientX: number
   clientY: number
-}
-
-function getNodeDimensions(n: Node): { w: number; h: number } {
-  if (n.type === 'boundary') {
-    return {
-      w: (n.data?.width as number) || n.measured?.width || 440,
-      h: (n.data?.height as number) || n.measured?.height || 380,
-    }
-  }
-  if (n.type === 'erEntity') {
-    return {
-      w: (n.data?.width as number) || n.measured?.width || 230,
-      h: (n.data?.height as number) || n.measured?.height || 140,
-    }
-  }
-  if (n.type === 'umlClass') {
-    return {
-      w: (n.data?.width as number) || n.measured?.width || 230,
-      h: (n.data?.height as number) || n.measured?.height || 160,
-    }
-  }
-  if (n.type === 'dfdProcess') {
-    return {
-      w: (n.data?.width as number) || n.measured?.width || 160,
-      h: (n.data?.height as number) || n.measured?.height || 84,
-    }
-  }
-  if (n.type === 'dfdDataStore') {
-    return {
-      w: (n.data?.width as number) || n.measured?.width || 184,
-      h: (n.data?.height as number) || n.measured?.height || 54,
-    }
-  }
-  if (n.type === 'dfdExternalEntity') {
-    return {
-      w: (n.data?.width as number) || n.measured?.width || 148,
-      h: (n.data?.height as number) || n.measured?.height || 68,
-    }
-  }
-  return {
-    w:
-      n.measured?.width ??
-      (n.type === 'actor' ? 92 : n.type === 'useCase' ? 148 : 150),
-    h:
-      n.measured?.height ??
-      (n.type === 'actor' ? 112 : n.type === 'useCase' ? 68 : 80),
-  }
-}
-
-function expandIdsWithBoundaryChildren(
-  initialIds: Set<string>,
-  allNodes: Node[]
-): Set<string> {
-  const result = new Set(initialIds)
-  let changed = true
-  while (changed) {
-    changed = false
-    for (const b of allNodes) {
-      if (!result.has(b.id) || b.type !== 'boundary') continue
-      const { w: bw, h: bh } = getNodeDimensions(b)
-      const bx1 = b.position.x
-      const by1 = b.position.y
-      const bx2 = bx1 + bw
-      const by2 = by1 + bh
-
-      for (const n of allNodes) {
-        if (result.has(n.id)) continue
-        const { w: nw, h: nh } = getNodeDimensions(n)
-        const cx = n.position.x + nw / 2
-        const cy = n.position.y + nh / 2
-        if (cx >= bx1 && cx <= bx2 && cy >= by1 && cy <= by2) {
-          result.add(n.id)
-          changed = true
-        }
-      }
-    }
-  }
-  return result
 }
 
 const MULTI_SELECTION_KEY_CODES = ['Meta', 'Control', 'Shift']
@@ -932,39 +860,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
     ) => {
       pushSnapshot()
       const id = `${type}-${Date.now()}`
-
-      const nodeW =
-        type === 'boundary'
-          ? 440
-          : type === 'erEntity' || type === 'umlClass'
-            ? 230
-            : type === 'dfdDataStore'
-              ? 184
-              : type === 'dfdProcess'
-                ? 160
-                : type === 'dfdExternalEntity' || type === 'useCase'
-                  ? 148
-                  : type === 'actor'
-                    ? 88
-                    : 150
-      const nodeH =
-        type === 'boundary'
-          ? 380
-          : type === 'erEntity'
-            ? 140
-            : type === 'umlClass'
-              ? 160
-              : type === 'dfdProcess'
-                ? 84
-                : type === 'dfdExternalEntity'
-                  ? 68
-                  : type === 'dfdDataStore'
-                    ? 54
-                    : type === 'useCase'
-                      ? 64
-                      : type === 'actor'
-                        ? 108
-                        : 76
+      const { w: nodeW, h: nodeH } = getDefaultNodeBox(type)
 
       let posX: number
       let posY: number
@@ -1011,148 +907,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
         }
       }
 
-      let initialData: UmlNodeData
-
-      switch (type) {
-        case 'actor':
-          initialData = {
-            nodeType: 'actor',
-            label:
-              options?.actorType === 'secondary'
-                ? 'External Service'
-                : options?.actorType === 'system'
-                  ? 'System Actor'
-                  : 'Actor',
-            actorType: options?.actorType || 'primary',
-            autoFocusEdit: options?.autoFocusEdit ?? true,
-          }
-          break
-        case 'useCase':
-          initialData = {
-            nodeType: 'useCase',
-            label: 'New Use Case',
-            autoFocusEdit: options?.autoFocusEdit ?? true,
-          }
-          break
-        case 'erEntity':
-          initialData = {
-            nodeType: 'erEntity',
-            label: 'NewEntity',
-            width: 230,
-            attributes: [
-              {
-                id: `attr-${Date.now()}-1`,
-                name: 'id',
-                dataType: 'uuid',
-                isPrimaryKey: true,
-              },
-              {
-                id: `attr-${Date.now()}-2`,
-                name: 'name',
-                dataType: 'varchar',
-              },
-              {
-                id: `attr-${Date.now()}-3`,
-                name: 'created_at',
-                dataType: 'timestamp',
-              },
-            ],
-            autoFocusEdit: options?.autoFocusEdit ?? true,
-          }
-          break
-        case 'umlClass':
-          initialData = {
-            nodeType: 'umlClass',
-            label: 'NewClass',
-            width: 230,
-            classKind: 'class',
-            classAttributes: [
-              {
-                id: `attr-${Date.now()}-1`,
-                visibility: '-',
-                name: 'id',
-                type: 'string',
-              },
-              {
-                id: `attr-${Date.now()}-2`,
-                visibility: '+',
-                name: 'name',
-                type: 'string',
-              },
-            ],
-            classMethods: [
-              {
-                id: `meth-${Date.now()}-1`,
-                visibility: '+',
-                name: 'getName',
-                params: '',
-                returnType: 'string',
-              },
-            ],
-            autoFocusEdit: options?.autoFocusEdit ?? true,
-          }
-          break
-        case 'dfdProcess': {
-          const procCount = nodes.filter((n) => n.type === 'dfdProcess').length + 1
-          initialData = {
-            nodeType: 'dfdProcess',
-            label: 'Process',
-            processNumber: `${procCount}.0`,
-            autoFocusEdit: options?.autoFocusEdit ?? true,
-          }
-          break
-        }
-        case 'dfdDataStore': {
-          const storeCount = nodes.filter((n) => n.type === 'dfdDataStore').length + 1
-          initialData = {
-            nodeType: 'dfdDataStore',
-            label: 'Data Store',
-            dataStoreId: `D${storeCount}`,
-            autoFocusEdit: options?.autoFocusEdit ?? true,
-          }
-          break
-        }
-        case 'dfdExternalEntity':
-          initialData = {
-            nodeType: 'dfdExternalEntity',
-            label: 'External Entity',
-            autoFocusEdit: options?.autoFocusEdit ?? true,
-          }
-          break
-        case 'boundary':
-          initialData = {
-            nodeType: 'boundary',
-            boundaryTitle:
-              diagramType === 'er'
-                ? 'Schema Group'
-                : diagramType === 'class'
-                  ? 'Package'
-                  : 'System Boundary',
-            label:
-              diagramType === 'er'
-                ? 'Schema Group'
-                : diagramType === 'class'
-                  ? 'Package'
-                  : 'System Boundary',
-            width: 440,
-            height: 380,
-            autoFocusEdit: options?.autoFocusEdit ?? true,
-          }
-          break
-        case 'note':
-          initialData = {
-            nodeType: 'note',
-            label: 'Note',
-            description: 'Note / Constraint',
-            autoFocusEdit: options?.autoFocusEdit ?? true,
-          }
-          break
-      }
-
-      if (options?.label) {
-        initialData.label = options.label
-        initialData.autoFocusEdit = false
-      }
+      const initialData = buildInitialNodeData(type, diagramType, nodes, options)
 
       const newNode: Node = {
         id,
@@ -3497,229 +3252,25 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
       <CommandPalette
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
-        commands={[
-          ...(diagramType === 'er'
-            ? [
-              {
-                id: 'add-entity',
-                category: 'Create',
-                label: 'New Entity Table',
-                shortcut: 'E',
-                icon: <Table2 className="w-3.5 h-3.5 text-[#2383e2]" />,
-                onSelect: () => handleAddNode('erEntity'),
-              },
-              {
-                id: 'add-boundary',
-                category: 'Create',
-                label: 'New Schema Group',
-                shortcut: 'B',
-                icon: <CircleDot className="w-3.5 h-3.5 text-[#9065b0]" />,
-                onSelect: () => handleAddNode('boundary'),
-              },
-            ]
-            : diagramType === 'class'
-              ? [
-                {
-                  id: 'add-class',
-                  category: 'Create',
-                  label: 'New Class',
-                  shortcut: 'C',
-                  icon: <Boxes className="w-3.5 h-3.5 text-[#2383e2]" />,
-                  onSelect: () => handleAddNode('umlClass'),
-                },
-                {
-                  id: 'add-boundary',
-                  category: 'Create',
-                  label: 'New Package',
-                  shortcut: 'B',
-                  icon: <CircleDot className="w-3.5 h-3.5 text-[#9065b0]" />,
-                  onSelect: () => handleAddNode('boundary'),
-                },
-              ]
-              : diagramType === 'dfd'
-                ? [
-                  {
-                    id: 'add-dfd-process',
-                    category: 'Create',
-                    label: 'New Process',
-                    shortcut: 'P',
-                    icon: <Cpu className="w-3.5 h-3.5 text-[#2383e2]" />,
-                    onSelect: () => handleAddNode('dfdProcess'),
-                  },
-                  {
-                    id: 'add-dfd-store',
-                    category: 'Create',
-                    label: 'New Data Store',
-                    shortcut: 'D',
-                    icon: <HardDrive className="w-3.5 h-3.5 text-[#448361]" />,
-                    onSelect: () => handleAddNode('dfdDataStore'),
-                  },
-                  {
-                    id: 'add-dfd-external',
-                    category: 'Create',
-                    label: 'New External Entity',
-                    shortcut: 'E',
-                    icon: <SquareUser className="w-3.5 h-3.5 text-[#9065b0]" />,
-                    onSelect: () => handleAddNode('dfdExternalEntity'),
-                  },
-                ]
-                : [
-                  {
-                    id: 'add-usecase',
-                    category: 'Create',
-                    label: 'New Use Case',
-                    shortcut: 'U',
-                    icon: <CircleDot className="w-3.5 h-3.5 text-[#2383e2]" />,
-                    onSelect: () => handleAddNode('useCase'),
-                  },
-                  {
-                    id: 'add-actor',
-                    category: 'Create',
-                    label: 'New Actor',
-                    shortcut: 'A',
-                    icon: <User className="w-3.5 h-3.5 text-[var(--primary-btn)]" />,
-                    onSelect: () => handleAddNode('actor'),
-                  },
-                  {
-                    id: 'add-boundary',
-                    category: 'Create',
-                    label: 'New System Boundary',
-                    shortcut: 'B',
-                    icon: <CircleDot className="w-3.5 h-3.5 text-[#9065b0]" />,
-                    onSelect: () => handleAddNode('boundary'),
-                  },
-                ]),
-          {
-            id: 'add-note',
-            category: 'Create',
-            label: 'New Note / Constraint',
-            shortcut: 'N',
-            icon: <StickyNote className="w-3.5 h-3.5 text-[#cb912f]" />,
-            onSelect: () => handleAddNode('note'),
-          },
-          {
-            id: 'tidy-layout',
-            category: 'Layout & Routing',
-            label: 'Tidy Up Layout (Auto-Arrange)',
-            icon: <Check className="w-3.5 h-3.5 text-[#448361]" />,
-            onSelect: handleTidyLayout,
-          },
-          {
-            id: 'route-straight',
-            category: 'Layout & Routing',
-            label: 'Set Edge Routing: Straight Lines',
-            icon: <ArrowLeftRight className="w-3.5 h-3.5" />,
-            onSelect: () => handleDefaultRoutingStyleChange('straight'),
-          },
-          {
-            id: 'route-orthogonal',
-            category: 'Layout & Routing',
-            label: 'Set Edge Routing: Orthogonal Step',
-            icon: <ArrowLeftRight className="w-3.5 h-3.5" />,
-            onSelect: () => handleDefaultRoutingStyleChange('orthogonal'),
-          },
-          {
-            id: 'fit-view',
-            category: 'Canvas',
-            label: 'Fit Diagram to Screen',
-            icon: <CircleDot className="w-3.5 h-3.5" />,
-            onSelect: handleFitView,
-          },
-          {
-            id: 'copy-image',
-            category: 'Export & Share',
-            label: 'Copy Diagram as PNG to Clipboard',
-            shortcut: '⌘⇧C',
-            icon: <Check className="w-3.5 h-3.5" />,
-            onSelect: () => {
-              handleCopyPngClipboard()
-            },
-          },
-          {
-            id: 'export-png',
-            category: 'Export & Share',
-            label: 'Export PNG Image',
-            icon: <Check className="w-3.5 h-3.5" />,
-            onSelect: () => {
-              handleExportPng()
-            },
-          },
-          {
-            id: 'export-svg',
-            category: 'Export & Share',
-            label: 'Export SVG Vector',
-            icon: <Check className="w-3.5 h-3.5" />,
-            onSelect: () => {
-              handleExportSvg()
-            },
-          },
-          {
-            id: 'copy-puml',
-            category: 'Export & Share',
-            label: 'Copy PlantUML to Clipboard',
-            icon: <Check className="w-3.5 h-3.5" />,
-            onSelect: handleCopyPlantUml,
-          },
-          {
-            id: 'export-puml',
-            category: 'Export & Share',
-            label: 'Export PlantUML (.puml)',
-            icon: <Check className="w-3.5 h-3.5" />,
-            onSelect: handleExportPlantUml,
-          },
-          {
-            id: 'copy-mermaid',
-            category: 'Export & Share',
-            label: 'Copy Mermaid to Clipboard',
-            icon: <Check className="w-3.5 h-3.5" />,
-            onSelect: handleCopyMermaid,
-          },
-          {
-            id: 'export-mermaid',
-            category: 'Export & Share',
-            label: 'Export Mermaid (.mmd)',
-            icon: <Check className="w-3.5 h-3.5" />,
-            onSelect: handleExportMermaid,
-          },
-          {
-            id: 'save-snapshot',
-            category: 'History',
-            label: 'Save Version Snapshot',
-            icon: <Check className="w-3.5 h-3.5" />,
-            onSelect: () => handleSaveSnapshot('Manual Checkpoint'),
-          },
-          {
-            id: 'undo',
-            category: 'History',
-            label: 'Undo',
-            shortcut: '⌘Z',
-            icon: <ArrowLeftRight className="w-3.5 h-3.5" />,
-            onSelect: handleUndo,
-          },
-          {
-            id: 'redo',
-            category: 'History',
-            label: 'Redo',
-            shortcut: '⌘⇧Z',
-            icon: <ArrowLeftRight className="w-3.5 h-3.5" />,
-            onSelect: handleRedo,
-          },
-          {
-            id: 'shortcuts',
-            category: 'Help',
-            label: 'Show Keyboard Shortcuts',
-            shortcut: '?',
-            icon: <AlertCircle className="w-3.5 h-3.5" />,
-            onSelect: () => setIsShortcutsOpen(true),
-          },
-          {
-            id: 'clear-canvas',
-            category: 'Danger Zone',
-            label: 'Clear Entire Canvas',
-            icon: <Trash2 className="w-3.5 h-3.5 text-[var(--notion-red-text)]" />,
-            onSelect: handleClearCanvas,
-          },
-        ]}
+        commands={buildStudioCommands({
+          diagramType,
+          onAddNode: (t) => handleAddNode(t),
+          onTidyLayout: handleTidyLayout,
+          onSetRoutingStyle: handleDefaultRoutingStyleChange,
+          onFitView: handleFitView,
+          onCopyPngClipboard: handleCopyPngClipboard,
+          onExportPng: handleExportPng,
+          onExportSvg: handleExportSvg,
+          onCopyPlantUml: handleCopyPlantUml,
+          onExportPlantUml: handleExportPlantUml,
+          onCopyMermaid: handleCopyMermaid,
+          onExportMermaid: handleExportMermaid,
+          onSaveSnapshot: () => handleSaveSnapshot('Manual Checkpoint'),
+          onUndo: handleUndo,
+          onRedo: handleRedo,
+          onOpenShortcuts: () => setIsShortcutsOpen(true),
+          onClearCanvas: handleClearCanvas,
+        })}
       />
 
       {/* ? Keyboard Shortcuts Overlay Modal */}
