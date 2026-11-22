@@ -53,6 +53,7 @@ import {
 } from './canvasHelpers'
 import { getDefaultNodeBox, buildInitialNodeData } from './nodeFactory'
 import { buildStudioCommands } from './buildStudioCommands'
+import { QuickCreate } from './QuickCreate'
 import { StudioToolbar } from './StudioToolbar'
 import { StudioBottomDock } from './StudioBottomDock'
 import { StudioInspector } from './StudioInspector'
@@ -942,7 +943,8 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
         | 'dfdDataStore'
         | 'dfdExternalEntity',
       relationshipType: UmlRelationshipType,
-      flowPos?: { x: number; y: number }
+      flowPos?: { x: number; y: number },
+      exactTopLeft?: boolean
     ) => {
       const sourceNode = nodes.find((n) => n.id === sourceNodeId)
       if (!sourceNode) return
@@ -964,7 +966,9 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
           }
 
       const pos = flowPos
-        ? { x: Math.round(flowPos.x - 70), y: Math.round(flowPos.y - 32) }
+        ? exactTopLeft
+          ? { x: Math.round(flowPos.x), y: Math.round(flowPos.y) }
+          : { x: Math.round(flowPos.x - 70), y: Math.round(flowPos.y - 32) }
         : defaultPos
 
       const newNodeData: UmlNodeData =
@@ -3191,6 +3195,28 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
               showInteractive={false}
               className="!mb-14 sm:!mb-0 !bg-[var(--bg-primary)] !border-[var(--border-default)] !rounded-xl !shadow-xs overflow-hidden"
             />
+            {/* Miro-style instant element creation & ghost preview */}
+            {selectedNodes.length === 1 &&
+              selectedEdges.length === 0 &&
+              (() => {
+                const active = nodes.find((n) => n.id === selectedNodes[0].id)
+                if (!active || active.type === 'boundary') return null
+                return (
+                  <QuickCreate
+                    sourceNode={active}
+                    diagramType={diagramType}
+                    onCreate={(targetType, relType, topLeft) =>
+                      createConnectedElement(
+                        active.id,
+                        targetType,
+                        relType,
+                        topLeft,
+                        true
+                      )
+                    }
+                  />
+                )
+              })()}
           </ReactFlow>
 
           {/* Direct-Manipulation Bottom Dock */}
