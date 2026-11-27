@@ -717,7 +717,7 @@ export const QuickCreate: React.FC<QuickCreateProps> = ({
               zIndex: 100,
               pointerEvents: 'all',
             }}
-            className={`pointer-events-auto flex items-center justify-center rounded-full transition-all duration-150 cursor-pointer ${
+            className={`pointer-events-auto flex items-center justify-center rounded-full transition-[width,height,background-color,transform] duration-150 cursor-pointer ${
               isHovered
                 ? 'w-5 h-5 bg-blue-600 text-white shadow-md scale-110'
                 : 'w-3 h-3 bg-blue-500/90 text-transparent border border-white dark:border-neutral-900 shadow-xs hover:scale-125'
