@@ -944,7 +944,8 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
         | 'dfdExternalEntity',
       relationshipType: UmlRelationshipType,
       flowPos?: { x: number; y: number },
-      exactTopLeft?: boolean
+      exactTopLeft?: boolean,
+      boundaryResize?: { id: string; width: number; height: number }
     ) => {
       const sourceNode = nodes.find((n) => n.id === sourceNodeId)
       if (!sourceNode) return
@@ -1088,7 +1089,20 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
       }
 
       setNodes((nds) => [
-        ...nds.map((n) => ({ ...n, selected: false })),
+        ...nds.map((n) => {
+          if (boundaryResize && n.id === boundaryResize.id) {
+            return {
+              ...n,
+              selected: false,
+              data: {
+                ...n.data,
+                width: boundaryResize.width,
+                height: boundaryResize.height,
+              },
+            }
+          }
+          return { ...n, selected: false }
+        }),
         newNode,
       ])
       setEdges((eds) => [
@@ -3206,15 +3220,46 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
                     sourceNode={active}
                     allNodes={nodes}
                     diagramType={diagramType}
-                    onCreate={(targetType, relType, topLeft) =>
+                    onCreate={(targetType, relType, topLeft, boundaryResize) =>
                       createConnectedElement(
                         active.id,
                         targetType,
                         relType,
                         topLeft,
-                        true
+                        true,
+                        boundaryResize
                       )
                     }
+                    onConnectExisting={(targetNodeId, relType) => {
+                      const targetNode = nodes.find((n) => n.id === targetNodeId)
+                      if (!targetNode) return
+                      pushSnapshot()
+                      const fp = getFloatingEdgeParams(active, targetNode)
+                      const newEdge: Edge = {
+                        id: `edge-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+                        source: active.id,
+                        target: targetNodeId,
+                        sourceHandle: toSourceHandleId(fp.sourcePos),
+                        targetHandle: toTargetHandleId(fp.targetPos),
+                        type: 'umlEdge',
+                        selected: true,
+                        data: {
+                          relationshipType: relType,
+                          routingStyle: defaultRoutingStyle,
+                          ...(relType === 'er'
+                            ? {
+                                erSourceCardinality: 'one_only',
+                                erTargetCardinality: 'zero_or_many',
+                                erIdentifying: false,
+                              }
+                            : {}),
+                        },
+                      }
+                      setEdges((eds) => [
+                        ...eds.map((e) => ({ ...e, selected: false })),
+                        newEdge,
+                      ])
+                    }}
                   />
                 )
               })()}
