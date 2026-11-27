@@ -404,7 +404,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
       setSelectedNodes([])
       setSelectedEdges([])
       setTimeout(() => {
-        reactFlowInstance.fitView({ padding: 0.2 })
+        reactFlowInstance.fitView({ padding: 0.2, maxZoom: 1 })
       }, 50)
       return
     }
@@ -423,7 +423,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
       setSelectedEdges([])
       setSnapshots(listDiagramSnapshots(activeDraftId))
       setTimeout(() => {
-        reactFlowInstance.fitView({ padding: 0.2 })
+        reactFlowInstance.fitView({ padding: 0.2, maxZoom: 1 })
       }, 50)
     }
   }, [activeDraftId, isPuzzleMode, puzzle?.resetKey, setNodes, setEdges, reactFlowInstance])
@@ -1472,7 +1472,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
     setEdges(tidiedEdges)
     handleSaveSnapshot('Before Tidy Layout')
     setTimeout(() => {
-      reactFlowInstance.fitView({ padding: 0.2, duration: 350 })
+      reactFlowInstance.fitView({ padding: 0.2, maxZoom: 1, duration: 350 })
     }, 60)
     showToast('Diagram layout tidied')
   }, [
@@ -2044,7 +2044,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
       setSelectedEdges([])
 
       setTimeout(() => {
-        reactFlowInstance.fitView({ padding: 0.2 })
+        reactFlowInstance.fitView({ padding: 0.2, maxZoom: 1 })
       }, 50)
     },
     [pushSnapshot, reactFlowInstance, setNodes, setEdges]
@@ -2096,7 +2096,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
 
   // Fit View
   const handleFitView = useCallback(() => {
-    reactFlowInstance.fitView({ padding: 0.2, duration: 350 })
+    reactFlowInstance.fitView({ padding: 0.2, maxZoom: 1, duration: 350 })
   }, [reactFlowInstance])
 
   // Exports
@@ -3108,7 +3108,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
             panActivationKeyCode="Space"
             zoomOnDoubleClick={false}
             fitView
-            fitViewOptions={{ padding: 0.2 }}
+            fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
             minZoom={0.25}
             maxZoom={2.4}
             deleteKeyCode={['Backspace', 'Delete']}
