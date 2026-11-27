@@ -3204,6 +3204,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
                 return (
                   <QuickCreate
                     sourceNode={active}
+                    allNodes={nodes}
                     diagramType={diagramType}
                     onCreate={(targetType, relType, topLeft) =>
                       createConnectedElement(
