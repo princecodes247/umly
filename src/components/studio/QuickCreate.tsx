@@ -115,7 +115,118 @@ export const QuickCreate: React.FC<QuickCreateProps> = ({
 
   const ghost = hoverDir ? getGhostRect(hoverDir) : null
   const line = hoverDir && ghost ? getLinePoints(hoverDir, ghost) : null
-  const isPill = targetType === 'useCase' || targetType === 'dfdProcess'
+
+  const renderGhostNode = (
+    rect: { x: number; y: number; w: number; h: number }
+  ) => {
+    const baseStyle: React.CSSProperties = {
+      position: 'absolute',
+      left: rect.x,
+      top: rect.y,
+      width: rect.w,
+      height: rect.h,
+      pointerEvents: 'none',
+      zIndex: 4,
+    }
+
+    if (targetType === 'useCase') {
+      return (
+        <div
+          style={baseStyle}
+          className="rounded-full border-2 border-dashed border-[var(--border-strong)] bg-[var(--bg-primary)]/60 flex items-center justify-center px-3 opacity-75"
+        >
+          <span className="text-[11px] font-medium text-[var(--text-tertiary)] truncate">
+            New Use Case
+          </span>
+        </div>
+      )
+    }
+
+    if (targetType === 'erEntity') {
+      return (
+        <div
+          style={baseStyle}
+          className="rounded-[6px] border border-dashed border-[var(--border-strong)] bg-[var(--bg-primary)]/65 overflow-hidden flex flex-col opacity-75"
+        >
+          <div className="px-2.5 py-1.5 border-b border-dashed border-[var(--border-subtle)] bg-[var(--bg-secondary)]/70 text-[11px] font-semibold text-[var(--text-tertiary)]">
+            NewEntity
+          </div>
+          <div className="p-2 space-y-1.5 flex-1">
+            <div className="flex items-center justify-between text-[10px] font-mono text-[var(--text-tertiary)]">
+              <span>PK id</span>
+              <span>uuid</span>
+            </div>
+            <div className="flex items-center justify-between text-[10px] font-mono text-[var(--text-tertiary)]">
+              <span>name</span>
+              <span>varchar</span>
+            </div>
+          </div>
+        </div>
+      )
+    }
+
+    if (targetType === 'umlClass') {
+      return (
+        <div
+          style={baseStyle}
+          className="rounded-[6px] border border-dashed border-[var(--border-strong)] bg-[var(--bg-primary)]/65 overflow-hidden flex flex-col opacity-75"
+        >
+          <div className="px-2.5 py-1.5 border-b border-dashed border-[var(--border-subtle)] bg-[var(--bg-secondary)]/70 text-center text-[11px] font-semibold text-[var(--text-tertiary)]">
+            NewClass
+          </div>
+          <div className="px-2.5 py-1.5 border-b border-dashed border-[var(--border-subtle)] text-[10px] font-mono text-[var(--text-tertiary)]">
+            - id: string
+          </div>
+          <div className="px-2.5 py-1.5 text-[10px] font-mono text-[var(--text-tertiary)]">
+            + getName(): string
+          </div>
+        </div>
+      )
+    }
+
+    if (targetType === 'dfdProcess') {
+      return (
+        <div
+          style={baseStyle}
+          className="rounded-xl border-2 border-dashed border-[var(--border-strong)] bg-[var(--bg-primary)]/65 overflow-hidden flex flex-col opacity-75"
+        >
+          <div className="px-2 py-1 border-b border-dashed border-[var(--border-subtle)] bg-[var(--bg-secondary)]/70 text-[9px] font-mono font-semibold text-[var(--text-tertiary)] text-center">
+            Process
+          </div>
+          <div className="flex-1 flex items-center justify-center text-[11px] font-medium text-[var(--text-tertiary)]">
+            New Process
+          </div>
+        </div>
+      )
+    }
+
+    if (targetType === 'dfdDataStore') {
+      return (
+        <div
+          style={baseStyle}
+          className="border-y-2 border-l-2 border-dashed border-[var(--border-strong)] bg-[var(--bg-primary)]/65 flex items-stretch opacity-75"
+        >
+          <div className="w-8 border-r border-dashed border-[var(--border-subtle)] bg-[var(--bg-secondary)]/70 flex items-center justify-center text-[10px] font-mono text-[var(--text-tertiary)]">
+            D
+          </div>
+          <div className="flex-1 flex items-center px-2.5 text-[11px] font-medium text-[var(--text-tertiary)]">
+            Data Store
+          </div>
+        </div>
+      )
+    }
+
+    return (
+      <div
+        style={baseStyle}
+        className="rounded-lg border-2 border-dashed border-[var(--border-strong)] bg-[var(--bg-primary)]/60 flex items-center justify-center px-2 opacity-75"
+      >
+        <span className="text-[11px] font-medium text-[var(--text-tertiary)] truncate">
+          {targetType === 'actor' ? 'Actor' : 'Element'}
+        </span>
+      </div>
+    )
+  }
 
   return (
     <ViewportPortal>
@@ -157,20 +268,7 @@ export const QuickCreate: React.FC<QuickCreateProps> = ({
               markerEnd="url(#quick-create-ghost-arrow)"
             />
           </svg>
-          <div
-            style={{
-              position: 'absolute',
-              left: ghost.x,
-              top: ghost.y,
-              width: ghost.w,
-              height: ghost.h,
-              pointerEvents: 'none',
-              zIndex: 4,
-            }}
-            className={`border border-[var(--border-strong)] bg-[var(--bg-primary)]/45 ${
-              isPill ? 'rounded-full' : 'rounded-lg'
-            }`}
-          />
+          {renderGhostNode(ghost)}
         </>
       )}
 
@@ -199,12 +297,13 @@ export const QuickCreate: React.FC<QuickCreateProps> = ({
               left: b.x,
               top: b.y,
               transform: 'translate(-50%, -50%)',
-              zIndex: 40,
+              zIndex: 100,
+              pointerEvents: 'all',
             }}
-            className={`flex items-center justify-center rounded-full transition-all duration-150 cursor-pointer ${
+            className={`pointer-events-auto flex items-center justify-center rounded-full transition-all duration-150 cursor-pointer ${
               isHovered
                 ? 'w-5 h-5 bg-blue-600 text-white shadow-md scale-110'
-                : 'w-2.5 h-2.5 bg-blue-500/85 text-transparent border border-white dark:border-neutral-900 shadow-xs hover:scale-125'
+                : 'w-3 h-3 bg-blue-500/90 text-transparent border border-white dark:border-neutral-900 shadow-xs hover:scale-125'
             }`}
           >
             {isHovered && b.icon}
