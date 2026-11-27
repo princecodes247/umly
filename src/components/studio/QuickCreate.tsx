@@ -83,16 +83,84 @@ export const QuickCreate: React.FC<QuickCreateProps> = ({
   )
 
   const getGhostRect = (dir: Direction) => {
+    let base: { x: number; y: number; w: number; h: number }
     switch (dir) {
       case 'right':
-        return { x: sx + sw + gap, y: scy - th / 2, w: tw, h: th }
+        base = { x: sx + sw + gap, y: scy - th / 2, w: tw, h: th }
+        break
       case 'left':
-        return { x: sx - gap - tw, y: scy - th / 2, w: tw, h: th }
+        base = { x: sx - gap - tw, y: scy - th / 2, w: tw, h: th }
+        break
       case 'bottom':
-        return { x: scx - tw / 2, y: sy + sh + gap, w: tw, h: th }
+        base = { x: scx - tw / 2, y: sy + sh + gap, w: tw, h: th }
+        break
       case 'top':
-        return { x: scx - tw / 2, y: sy - gap - th, w: tw, h: th }
+        base = { x: scx - tw / 2, y: sy - gap - th, w: tw, h: th }
+        break
     }
+
+    if (targetType !== 'useCase') return base
+
+    const boundaries = allNodes.filter((n) => n.type === 'boundary')
+    if (boundaries.length === 0) return base
+
+    // 1. Prefer the boundary that already contains sourceNode; otherwise pick the closest boundary
+    const containing = boundaries.find((b) => {
+      const { w: bw, h: bh } = getNodeDimensions(b)
+      return (
+        scx >= b.position.x &&
+        scx <= b.position.x + bw &&
+        scy >= b.position.y &&
+        scy <= b.position.y + bh
+      )
+    })
+
+    const targetBoundary =
+      containing ||
+      boundaries.reduce((best, b) => {
+        const { w: bw, h: bh } = getNodeDimensions(b)
+        const clampX = Math.max(b.position.x, Math.min(scx, b.position.x + bw))
+        const clampY = Math.max(b.position.y, Math.min(scy, b.position.y + bh))
+        const dist = Math.hypot(scx - clampX, scy - clampY)
+
+        const { w: bestW, h: bestH } = getNodeDimensions(best)
+        const bClampX = Math.max(best.position.x, Math.min(scx, best.position.x + bestW))
+        const bClampY = Math.max(best.position.y, Math.min(scy, best.position.y + bestH))
+        const bestDist = Math.hypot(scx - bClampX, scy - bClampY)
+
+        return dist < bestDist ? b : best
+      }, boundaries[0])
+
+    const { w: bw, h: bh } = getNodeDimensions(targetBoundary)
+    const minX = targetBoundary.position.x + 24
+    const maxX = Math.max(minX, targetBoundary.position.x + bw - tw - 24)
+    const minY = targetBoundary.position.y + 44
+    const maxY = Math.max(minY, targetBoundary.position.y + bh - th - 20)
+
+    let candX = Math.max(minX, Math.min(base.x, maxX))
+    let candY = Math.max(minY, Math.min(base.y, maxY))
+
+    // Nudge vertically if overlapping an existing node inside the boundary
+    const insideNodes = allNodes.filter((n) => n.type !== 'boundary')
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const overlaps = insideNodes.some((n) => {
+        const { w: nw, h: nh } = getNodeDimensions(n)
+        return (
+          Math.abs(n.position.x - candX) < Math.min(nw, tw) * 0.75 &&
+          Math.abs(n.position.y - candY) < Math.min(nh, th) * 0.75
+        )
+      })
+      if (!overlaps) break
+      const nextY = candY + th + 20
+      if (nextY <= maxY) {
+        candY = nextY
+      } else {
+        candY = minY
+        candX = Math.min(maxX, candX + tw + 24)
+      }
+    }
+
+    return { x: Math.round(candX), y: Math.round(candY), w: tw, h: th }
   }
 
   const getLinePoints = (
