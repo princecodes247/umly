@@ -84,6 +84,7 @@ export interface UmlNodeData {
   classMethods?: ClassMethod[]
   processNumber?: string
   dataStoreId?: string
+  physicalImpl?: string
   width?: number
   height?: number
   description?: string
@@ -96,6 +97,7 @@ export interface UmlNodeData {
 export interface UmlEdgeData {
   relationshipType: UmlRelationshipType
   label?: string
+  physicalMedium?: string
   condition?: string
   erSourceCardinality?: ErCardinality
   erTargetCardinality?: ErCardinality

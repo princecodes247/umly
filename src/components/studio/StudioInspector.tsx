@@ -809,33 +809,119 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 </div>
               </div>
             )}
-            {/* DFD Process Number / Data Store ID */}
+            {/* DFD Process Number / Data Store ID & Physical DFD Implementation */}
             {(selectedNode.type === 'dfdProcess' ||
-              selectedNode.type === 'dfdDataStore') && (
-              <div className="space-y-1.5 pt-3 border-t border-[var(--border-subtle)]">
-                <label className="text-[11px] font-medium text-[var(--text-secondary)]">
-                  {selectedNode.type === 'dfdProcess'
-                    ? 'Process Number'
-                    : 'Data Store ID'}
-                </label>
-                <input
-                  type="text"
-                  value={
-                    selectedNode.type === 'dfdProcess'
-                      ? nodeData.processNumber || ''
-                      : nodeData.dataStoreId || ''
-                  }
-                  onChange={(e) =>
-                    onUpdateNodeData(
-                      selectedNode.id,
+              selectedNode.type === 'dfdDataStore' ||
+              selectedNode.type === 'dfdExternalEntity') && (
+              <div className="space-y-3 pt-3 border-t border-[var(--border-subtle)]">
+                {(selectedNode.type === 'dfdProcess' ||
+                  selectedNode.type === 'dfdDataStore') && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[11px] font-medium text-[var(--text-secondary)]">
+                        {selectedNode.type === 'dfdProcess'
+                          ? 'Process Number'
+                          : 'Data Store ID'}
+                      </label>
+                      {selectedNode.type === 'dfdDataStore' && (
+                        <div className="flex items-center gap-1">
+                          {(
+                            [
+                              ['D', 'Digital / DB'],
+                              ['M', 'Manual / Paper'],
+                              ['T', 'Transient / Queue'],
+                            ] as const
+                          ).map(([prefix, hint]) => {
+                            const currentId = nodeData.dataStoreId || 'D1'
+                            const numPart = currentId.replace(/^[A-Za-z]+/, '') || '1'
+                            const active = currentId.toUpperCase().startsWith(prefix)
+                            return (
+                              <button
+                                key={prefix}
+                                type="button"
+                                title={hint}
+                                onClick={() =>
+                                  onUpdateNodeData(selectedNode.id, {
+                                    dataStoreId: `${prefix}${numPart}`,
+                                  })
+                                }
+                                className={`px-1.5 py-0.5 rounded-[3px] text-[9px] font-mono font-bold transition-colors cursor-pointer ${
+                                  active
+                                    ? 'bg-[var(--selection-bg)] text-[var(--primary-btn)] border border-[var(--primary-btn)]'
+                                    : 'bg-[var(--bg-secondary)] text-[var(--text-tertiary)] border border-[var(--border-subtle)]'
+                                }`}
+                              >
+                                {prefix}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={
+                        selectedNode.type === 'dfdProcess'
+                          ? nodeData.processNumber || ''
+                          : nodeData.dataStoreId || ''
+                      }
+                      onChange={(e) =>
+                        onUpdateNodeData(
+                          selectedNode.id,
+                          selectedNode.type === 'dfdProcess'
+                            ? { processNumber: e.target.value }
+                            : { dataStoreId: e.target.value }
+                        )
+                      }
+                      placeholder={selectedNode.type === 'dfdProcess' ? '1.0' : 'D1'}
+                      className="w-full px-2.5 py-1.5 rounded-[5px] bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] outline-none focus:border-[var(--primary-btn)]"
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <label className="text-[11px] font-medium text-[var(--text-secondary)]">
+                    Physical Implementation / Medium
+                  </label>
+                  <input
+                    type="text"
+                    value={nodeData.physicalImpl || ''}
+                    onChange={(e) =>
+                      onUpdateNodeData(selectedNode.id, {
+                        physicalImpl: e.target.value,
+                      })
+                    }
+                    placeholder={
                       selectedNode.type === 'dfdProcess'
-                        ? { processNumber: e.target.value }
-                        : { dataStoreId: e.target.value }
-                    )
-                  }
-                  placeholder={selectedNode.type === 'dfdProcess' ? '1.0' : 'D1'}
-                  className="w-full px-2.5 py-1.5 rounded-[5px] bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] outline-none focus:border-[var(--primary-btn)]"
-                />
+                        ? 'e.g. Node.js API, Lambda, Manual Desk'
+                        : selectedNode.type === 'dfdDataStore'
+                          ? 'e.g. PostgreSQL, Redis, S3, Paper File'
+                          : 'e.g. Browser, Mobile App, Stripe API'
+                    }
+                    className="w-full px-2.5 py-1.5 rounded-[5px] bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] outline-none focus:border-[var(--primary-btn)]"
+                  />
+                  <div className="flex flex-wrap gap-1">
+                    {(selectedNode.type === 'dfdProcess'
+                      ? ['API Service', 'Worker', 'Frontend', 'Manual']
+                      : selectedNode.type === 'dfdDataStore'
+                        ? ['PostgreSQL', 'Redis', 'S3 Bucket', 'Paper File']
+                        : ['Browser', 'Mobile App', '3rd-Party API']
+                    ).map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() =>
+                          onUpdateNodeData(selectedNode.id, {
+                            physicalImpl: preset,
+                          })
+                        }
+                        className="px-1.5 py-0.5 rounded-[3px] text-[9px] font-mono bg-[var(--bg-secondary)] text-[var(--text-secondary)] border border-[var(--border-subtle)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] cursor-pointer"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
 
@@ -1452,7 +1538,9 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
               <label className="text-[11px] font-medium text-[var(--text-secondary)]">
                 {edgeData.relationshipType === 'extend'
                   ? 'Extension Condition'
-                  : 'Custom Role / Guard Label'}
+                  : edgeData.relationshipType === 'data_flow'
+                    ? 'Data Flow Name'
+                    : 'Custom Role / Guard Label'}
               </label>
               <input
                 type="text"
@@ -1475,11 +1563,50 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 placeholder={
                   edgeData.relationshipType === 'extend'
                     ? 'e.g. if amount > $500'
-                    : 'Optional label...'
+                    : edgeData.relationshipType === 'data_flow'
+                      ? 'e.g. Order Payload'
+                      : 'Optional label...'
                 }
                 className="w-full px-2.5 py-1.5 rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-secondary)] text-xs focus:outline-none focus:border-[var(--primary-btn)]"
               />
             </div>
+
+            {edgeData.relationshipType === 'data_flow' && (
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-medium text-[var(--text-secondary)]">
+                  Physical Medium / Protocol
+                </label>
+                <input
+                  type="text"
+                  value={
+                    typeof edgeData.physicalMedium === 'string'
+                      ? edgeData.physicalMedium
+                      : ''
+                  }
+                  onChange={(e) =>
+                    onUpdateEdgeData(activeEdge.id, {
+                      physicalMedium: e.target.value,
+                    })
+                  }
+                  placeholder="e.g. HTTPS / JSON, SQL, Kafka, Paper"
+                  className="w-full px-2.5 py-1.5 rounded-[4px] border border-[var(--border-default)] bg-[var(--bg-secondary)] text-xs font-mono focus:outline-none focus:border-[var(--primary-btn)]"
+                />
+                <div className="flex flex-wrap gap-1">
+                  {['HTTPS / JSON', 'SQL', 'gRPC', 'Kafka', 'Email'].map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() =>
+                        onUpdateEdgeData(activeEdge.id, { physicalMedium: m })
+                      }
+                      className="px-1.5 py-0.5 rounded-[3px] text-[9px] font-mono bg-[var(--bg-secondary)] text-[var(--text-secondary)] border border-[var(--border-subtle)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] cursor-pointer"
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* UML Semantic Explanation */}
             <div className="notion-callout notion-callout-blue">

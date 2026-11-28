@@ -284,6 +284,14 @@ const DfdBaseNode = memo(
             <div className="flex-1 flex items-center justify-center px-3 py-1.5">
               {labelElement}
             </div>
+            {nodeData.physicalImpl && (
+              <div
+                className="px-2 py-0.5 border-t text-[9px] font-mono text-[var(--text-tertiary)] text-center truncate bg-[var(--bg-secondary)]/50"
+                style={{ borderColor: 'var(--border-subtle)' }}
+              >
+                {nodeData.physicalImpl}
+              </div>
+            )}
           </div>
         )}
 
@@ -299,8 +307,13 @@ const DfdBaseNode = memo(
             >
               {nodeData.dataStoreId || 'D1'}
             </div>
-            <div className="flex-1 flex items-center justify-center px-2.5 py-1">
+            <div className="flex-1 flex flex-col items-center justify-center px-2.5 py-1 min-w-0">
               {labelElement}
+              {nodeData.physicalImpl && (
+                <span className="text-[9px] font-mono text-[var(--text-tertiary)] leading-tight truncate max-w-full mt-0.5">
+                  {nodeData.physicalImpl}
+                </span>
+              )}
             </div>
           </div>
         )}
@@ -311,6 +324,11 @@ const DfdBaseNode = memo(
               External
             </span>
             {labelElement}
+            {nodeData.physicalImpl && (
+              <span className="text-[9px] font-mono text-[var(--text-tertiary)] leading-tight truncate max-w-full mt-0.5">
+                {nodeData.physicalImpl}
+              </span>
+            )}
           </div>
         )}
 

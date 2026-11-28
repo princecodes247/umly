@@ -373,5 +373,113 @@ export const DFD_TEMPLATES: DiagramTemplate[] = [
       },
     ],
   },
+  {
+    id: 'dfd-ecommerce-physical',
+    name: 'E-Commerce Checkout (Physical DFD)',
+    description:
+      'Physical DFD with concrete runtimes, PostgreSQL/Kafka stores, and transport protocols',
+    diagramType: 'dfd',
+    nodes: [
+      {
+        id: 'pdfd-browser',
+        type: 'dfdExternalEntity',
+        position: { x: 60, y: 150 },
+        data: {
+          nodeType: 'dfdExternalEntity',
+          label: 'Customer',
+          physicalImpl: 'Web Browser',
+        },
+      },
+      {
+        id: 'pdfd-checkout',
+        type: 'dfdProcess',
+        position: { x: 310, y: 140 },
+        data: {
+          nodeType: 'dfdProcess',
+          processNumber: '1.0',
+          label: 'Process Checkout',
+          physicalImpl: 'Node.js API',
+        },
+      },
+      {
+        id: 'pdfd-orders-db',
+        type: 'dfdDataStore',
+        position: { x: 310, y: 330 },
+        data: {
+          nodeType: 'dfdDataStore',
+          dataStoreId: 'D1',
+          label: 'Orders',
+          physicalImpl: 'PostgreSQL',
+        },
+      },
+      {
+        id: 'pdfd-queue',
+        type: 'dfdDataStore',
+        position: { x: 590, y: 150 },
+        data: {
+          nodeType: 'dfdDataStore',
+          dataStoreId: 'T1',
+          label: 'Order Events',
+          physicalImpl: 'Kafka Topic',
+        },
+      },
+      {
+        id: 'pdfd-stripe',
+        type: 'dfdExternalEntity',
+        position: { x: 590, y: 330 },
+        data: {
+          nodeType: 'dfdExternalEntity',
+          label: 'Payment Provider',
+          physicalImpl: 'Stripe API',
+        },
+      },
+    ],
+    edges: [
+      {
+        id: 'pe-1',
+        source: 'pdfd-browser',
+        target: 'pdfd-checkout',
+        type: 'umlEdge',
+        data: {
+          relationshipType: 'data_flow',
+          label: 'Cart Payload',
+          physicalMedium: 'HTTPS / JSON',
+        },
+      },
+      {
+        id: 'pe-2',
+        source: 'pdfd-checkout',
+        target: 'pdfd-orders-db',
+        type: 'umlEdge',
+        data: {
+          relationshipType: 'data_flow',
+          label: 'Insert Order',
+          physicalMedium: 'SQL / TLS',
+        },
+      },
+      {
+        id: 'pe-3',
+        source: 'pdfd-checkout',
+        target: 'pdfd-queue',
+        type: 'umlEdge',
+        data: {
+          relationshipType: 'data_flow',
+          label: 'OrderPlaced',
+          physicalMedium: 'Kafka Event',
+        },
+      },
+      {
+        id: 'pe-4',
+        source: 'pdfd-checkout',
+        target: 'pdfd-stripe',
+        type: 'umlEdge',
+        data: {
+          relationshipType: 'data_flow',
+          label: 'Charge Card',
+          physicalMedium: 'REST / HTTPS',
+        },
+      },
+    ],
+  },
 ]
 

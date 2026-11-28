@@ -487,12 +487,20 @@ export const UmlEdge = memo(
         stereotypeText = data?.label || ''
         textColor = 'var(--text-primary)'
         break
-      case 'data_flow':
+      case 'data_flow': {
         strokeDasharray = 'none'
         markerEnd = 'url(#dfd-arrow)'
-        stereotypeText = data?.label || ''
+        const flowLabel = data?.label || ''
+        const medium = typeof data?.physicalMedium === 'string' ? data.physicalMedium.trim() : ''
+        if (flowLabel && medium) {
+          stereotypeText = flowLabel
+          subText = `[${medium}]`
+        } else {
+          stereotypeText = flowLabel || (medium ? `[${medium}]` : '')
+        }
         textColor = 'var(--text-primary)'
         break
+      }
       case 'association':
       default:
         strokeDasharray = 'none'
