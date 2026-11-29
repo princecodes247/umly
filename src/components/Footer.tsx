@@ -9,7 +9,7 @@ export default function Footer() {
         <p className="m-0 flex items-center gap-2 font-medium text-[var(--text-secondary)]">
           <UmlyLogo size="sm" showWordmark={false} />
           <span>
-            &copy; {year} UMLy — Sketch cleanly and master system design.
+            &copy; {year} umly - Sketch cleanly and master system design.
           </span>
         </p>
         <div className="flex items-center gap-3 text-[11px]">

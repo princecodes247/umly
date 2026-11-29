@@ -56,7 +56,7 @@ export default function Header() {
             <Link
               to="/"
               className="flex items-center pr-0.5 sm:pr-1 py-1 text-[var(--text-primary)] hover:opacity-80 transition-opacity shrink-0"
-              title="UMLy Home"
+              title="umly Home"
             >
               <UmlyLogo size="md" hideWordmarkOnMobile />
             </Link>
@@ -67,8 +67,8 @@ export default function Header() {
               <Link
                 to="/workspace"
                 className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap ${isWorkspace
-                    ? 'bg-gray-900 text-white dark:bg-white dark:text-neutral-900 shadow-xs'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)]'
+                  ? 'bg-gray-900 text-white dark:bg-white dark:text-neutral-900 shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)]'
                   }`}
               >
                 <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
@@ -78,8 +78,8 @@ export default function Header() {
               <Link
                 to="/puzzles"
                 className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap ${isPuzzles || currentLevel
-                    ? 'bg-gray-900 text-white dark:bg-white dark:text-neutral-900 shadow-xs'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)]'
+                  ? 'bg-gray-900 text-white dark:bg-white dark:text-neutral-900 shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)]'
                   }`}
               >
                 <Puzzle className="w-3.5 h-3.5 shrink-0" />
@@ -89,8 +89,8 @@ export default function Header() {
               <Link
                 to="/case-studies"
                 className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap ${isCaseStudies
-                    ? 'bg-gray-900 text-white dark:bg-white dark:text-neutral-900 shadow-xs'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)]'
+                  ? 'bg-gray-900 text-white dark:bg-white dark:text-neutral-900 shadow-xs'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)]'
                   }`}
               >
                 <BookOpenText className="w-3.5 h-3.5 shrink-0" />

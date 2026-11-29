@@ -1,4 +1,4 @@
-# UMLy
+# umly
 
 An interactive diagramming studio and puzzle-based learning platform for software architecture and system modeling.
 

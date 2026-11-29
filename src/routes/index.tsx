@@ -335,7 +335,7 @@ function LandingPage() {
             </li>
           </ul>
           <span className="text-xs text-gray-400">
-            &copy; {new Date().getFullYear()} UMLy
+            &copy; {new Date().getFullYear()} umly
           </span>
         </div>
       </footer>

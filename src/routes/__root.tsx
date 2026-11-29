@@ -20,7 +20,7 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'UMLy | Interactive Diagramming Studio, Puzzles & Case Studies',
+        title: 'umly | Interactive Diagramming Studio, Puzzles & Case Studies',
       },
       {
         name: 'description',
@@ -62,15 +62,13 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body
         onContextMenu={(e) => e.preventDefault()}
-        className={`font-sans antialiased text-[var(--text-primary)] bg-[var(--bg-primary)] [overflow-wrap:anywhere] selection:bg-[var(--selection-bg)] flex flex-col ${
-          isFullViewportPage ? 'h-screen overflow-hidden' : 'min-h-screen'
-        }`}
+        className={`font-sans antialiased text-[var(--text-primary)] bg-[var(--bg-primary)] [overflow-wrap:anywhere] selection:bg-[var(--selection-bg)] flex flex-col ${isFullViewportPage ? 'h-screen overflow-hidden' : 'min-h-screen'
+          }`}
       >
         {!isStudioPage && !isLandingPage && <Header />}
         <div
-          className={`flex-1 flex flex-col w-full ${
-            isFullViewportPage ? 'min-h-0' : ''
-          }`}
+          className={`flex-1 flex flex-col w-full ${isFullViewportPage ? 'min-h-0' : ''
+            }`}
         >
           {children}
         </div>

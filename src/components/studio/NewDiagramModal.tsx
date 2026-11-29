@@ -248,7 +248,7 @@ export const NewDiagramModal: React.FC<NewDiagramModalProps> = ({
                     Open Existing Project (.umly.json, .drawio)
                   </div>
                   <div className="text-[11px] text-[var(--text-tertiary)] truncate">
-                    Import and edit a saved Umly or Draw.io diagram file from your computer
+                    Import and edit a saved umly or Draw.io diagram file from your computer
                   </div>
                 </div>
               </div>
@@ -311,22 +311,20 @@ export const NewDiagramModal: React.FC<NewDiagramModalProps> = ({
                     type="button"
                     disabled={!isAvailable}
                     onClick={() => handleSelectType(dt.type)}
-                    className={`p-3 rounded-[6px] border text-left flex flex-col justify-between transition-all ${
-                      isSelected && isAvailable
+                    className={`p-3 rounded-[6px] border text-left flex flex-col justify-between transition-all ${isSelected && isAvailable
                         ? 'border-[var(--primary-btn)] bg-[var(--selection-bg)] ring-1 ring-[var(--primary-btn)] shadow-xs'
                         : isAvailable
                           ? 'border-[var(--border-subtle)] bg-[var(--bg-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--hover-bg)]'
                           : 'border-[var(--border-subtle)] bg-[var(--bg-secondary)] opacity-55 cursor-not-allowed'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-start justify-between gap-2 mb-1.5">
                       <div className="flex items-center gap-2">
                         <div
-                          className={`p-1.5 rounded-[4px] ${
-                            isSelected && isAvailable
+                          className={`p-1.5 rounded-[4px] ${isSelected && isAvailable
                               ? 'bg-[var(--primary-btn)] text-white'
                               : 'bg-[var(--hover-bg-strong)] text-[var(--text-secondary)]'
-                          }`}
+                            }`}
                         >
                           <Icon className="w-4 h-4" />
                         </div>
@@ -378,11 +376,10 @@ export const NewDiagramModal: React.FC<NewDiagramModalProps> = ({
                     key={tmpl.id}
                     type="button"
                     onClick={() => setSelectedTemplate(tmpl.id)}
-                    className={`p-2.5 rounded-[5px] border text-left flex flex-col justify-between transition-all ${
-                      isSelected
+                    className={`p-2.5 rounded-[5px] border text-left flex flex-col justify-between transition-all ${isSelected
                         ? 'border-[var(--primary-btn)] bg-[var(--selection-bg)] ring-1 ring-[var(--primary-btn)]'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--hover-bg)]'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center justify-between mb-1">
                       <span className="font-semibold text-xs text-[var(--text-primary)] truncate">

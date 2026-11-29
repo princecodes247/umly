@@ -12,7 +12,7 @@ function About() {
       </div>
 
       <h1 className="text-3xl font-bold tracking-tight text-[var(--text-primary)]">
-        About UMLy
+        About umly
       </h1>
 
       <div className="notion-callout notion-callout-blue">
@@ -22,7 +22,7 @@ function About() {
             Mission & Purpose
           </p>
           <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-            UMLy was built to make learning UML Use Case Diagrams intuitive,
+            umly was built to make learning UML Use Case Diagrams intuitive,
             accessible, and fun. No enterprise installations, no login walls,
             and instant auto-graded feedback for software engineering students
             and system architects.
