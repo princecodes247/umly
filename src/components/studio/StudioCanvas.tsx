@@ -1235,7 +1235,13 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
       pushSnapshot()
 
       if ((!sHandle || !tHandle) && sourceNode && targetNode) {
-        const initialParams = getFloatingEdgeParams(sourceNode, targetNode)
+        const initialParams = getFloatingEdgeParams(
+          sourceNode,
+          targetNode,
+          0,
+          sHandle,
+          tHandle
+        )
         if (!sHandle) sHandle = initialParams.sourcePos
         if (!tHandle) tHandle = initialParams.targetPos
       }
@@ -1482,10 +1488,33 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
 
       setValidationNotice(null)
       pushSnapshot()
+      const oldSourceNode = nodes.find((n) => n.id === oldEdge.source)
+      const oldTargetNode = nodes.find((n) => n.id === oldEdge.target)
+      const oldFp =
+        oldSourceNode && oldTargetNode
+          ? getFloatingEdgeParams(
+              oldSourceNode,
+              oldTargetNode,
+              0,
+              oldEdge.sourceHandle,
+              oldEdge.targetHandle
+            )
+          : null
+
+      const preservedSourceHandle =
+        newConnection.source === oldEdge.source && !newConnection.sourceHandle
+          ? toSourceHandleId(oldEdge.sourceHandle || oldFp?.sourcePos) ?? null
+          : toSourceHandleId(newConnection.sourceHandle) ?? null
+
+      const preservedTargetHandle =
+        newConnection.target === oldEdge.target && !newConnection.targetHandle
+          ? toTargetHandleId(oldEdge.targetHandle || oldFp?.targetPos) ?? null
+          : toTargetHandleId(newConnection.targetHandle) ?? null
+
       const normalizedConnection: Connection = {
         ...newConnection,
-        sourceHandle: toSourceHandleId(newConnection.sourceHandle) ?? null,
-        targetHandle: toTargetHandleId(newConnection.targetHandle) ?? null,
+        sourceHandle: preservedSourceHandle,
+        targetHandle: preservedTargetHandle,
       }
       setEdges((eds) =>
         reconnectEdge(oldEdge, normalizedConnection, eds).map((e) =>
@@ -1776,7 +1805,8 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
       edgeId: string,
       end: 'source' | 'target',
       newNodeId: string,
-      newHandleId?: string | null
+      newHandleId?: string | null,
+      stationaryHandle?: string | null
     ) => {
       const targetEdge = edges.find((ed) => ed.id === edgeId)
       if (!targetEdge) return
@@ -1808,15 +1838,30 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
         return
       }
 
+      const oldSNode = nodes.find((n) => n.id === targetEdge.source)
+      const oldTNode = nodes.find((n) => n.id === targetEdge.target)
+      const oldFp =
+        oldSNode && oldTNode
+          ? getFloatingEdgeParams(
+              oldSNode,
+              oldTNode,
+              0,
+              targetEdge.sourceHandle,
+              targetEdge.targetHandle
+            )
+          : null
+
       const nextSourceHandle =
         end === 'source'
           ? (newHandleId !== undefined ? toSourceHandleId(newHandleId) : targetEdge.sourceHandle)
-          : targetEdge.sourceHandle
+          : (targetEdge.sourceHandle ||
+            toSourceHandleId(stationaryHandle || oldFp?.sourcePos))
 
       const nextTargetHandle =
         end === 'target'
           ? (newHandleId !== undefined ? toTargetHandleId(newHandleId) : targetEdge.targetHandle)
-          : targetEdge.targetHandle
+          : (targetEdge.targetHandle ||
+            toTargetHandleId(stationaryHandle || oldFp?.targetPos))
 
       setValidationNotice(null)
       pushSnapshot()
@@ -1965,10 +2010,12 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
         end: 'source' | 'target'
         newNodeId: string
         newHandleId?: string | null
+        stationaryHandle?: string | null
       }>
-      const { edgeId, end, newNodeId, newHandleId } = customEvent.detail || {}
+      const { edgeId, end, newNodeId, newHandleId, stationaryHandle } =
+        customEvent.detail || {}
       if (!edgeId || !end || !newNodeId) return
-      handleReconnectEdge(edgeId, end, newNodeId, newHandleId)
+      handleReconnectEdge(edgeId, end, newNodeId, newHandleId, stationaryHandle)
     }
 
     window.addEventListener('duplicate-node', handleDuplicateEvent)

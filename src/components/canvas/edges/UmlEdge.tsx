@@ -1079,6 +1079,12 @@ export const UmlEdge = memo(
           const hasHandleChanged =
             latestTarget.handleId !== previousHandleClean
           if (hasNodeChanged || hasHandleChanged) {
+            const stationaryHandle =
+              end === 'source'
+                ? parseHandlePosition(targetHandleId) ||
+                  establishedTargetPosRef.current
+                : parseHandlePosition(sourceHandleId) ||
+                  establishedSourcePosRef.current
             window.dispatchEvent(
               new CustomEvent('reconnect-edge-endpoint', {
                 detail: {
@@ -1086,6 +1092,7 @@ export const UmlEdge = memo(
                   end,
                   newNodeId: latestTarget.nodeId,
                   newHandleId: latestTarget.handleId,
+                  stationaryHandle,
                 },
               })
             )
