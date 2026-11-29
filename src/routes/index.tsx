@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { PenTool, Puzzle, Download } from 'lucide-react'
 import { LEVEL_SUMMARIES } from '../data/levels'
+import { UmlyLogo } from '../components/ui/UmlyLogo'
 
 export const Route = createFileRoute('/')({
   component: LandingPage,
@@ -208,10 +209,9 @@ function LandingPage() {
           <div className="flex items-center justify-center col-span-1">
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 sm:gap-2 text-xl sm:text-2xl font-extrabold tracking-tight text-gray-900 whitespace-nowrap"
+              className="inline-flex items-center text-gray-900 whitespace-nowrap hover:opacity-80 transition-opacity"
             >
-              <span>📐</span>
-              <span>UMLy</span>
+              <UmlyLogo size="lg" />
             </Link>
           </div>
 
@@ -310,10 +310,9 @@ function LandingPage() {
         <div className="mx-auto max-w-screen-xl">
           <Link
             to="/"
-            className="inline-flex items-center gap-2 text-xl font-extrabold tracking-tight text-gray-900"
+            className="inline-flex items-center text-gray-900 hover:opacity-80 transition-opacity"
           >
-            <span>📐</span>
-            <span>UMLy</span>
+            <UmlyLogo size="lg" />
           </Link>
           <p className="my-4 text-sm text-gray-600">
             Sketch cleanly and master system design.

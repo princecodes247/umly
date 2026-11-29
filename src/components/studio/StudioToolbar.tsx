@@ -11,18 +11,17 @@ import {
   FileCode2,
   Image as ImageIcon,
   MoreVertical,
-  LayoutGrid,
   Copy,
   FileText,
   BookOpen,
   MoreHorizontal,
-  Puzzle,
   History,
   RotateCcw,
   Plus,
 } from 'lucide-react'
 import type { DiagramSnapshot } from '../../lib/diagramStorage'
 import ThemeToggle from '../ThemeToggle'
+import { UmlyLogo } from '../ui/UmlyLogo'
 import { UmlCheatsheetModal } from '../game/UmlCheatsheetModal'
 import { NewDiagramModal } from './NewDiagramModal'
 import {
@@ -134,10 +133,10 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
         <div className="flex items-center gap-2 min-w-0">
           <Link
             to="/workspace"
-            className="text-[18px] font-extrabold tracking-[-0.03em] text-[var(--text-primary)] hover:opacity-75 transition-opacity pl-1 pr-1.5 shrink-0"
+            className="text-[var(--text-primary)] hover:opacity-75 transition-opacity pl-1 pr-1.5 shrink-0 flex items-center"
             title="Back to Workspace"
           >
-            umly
+            <UmlyLogo size="md" showMark={true} />
           </Link>
 
           {/* Editable Title with Diagram Icon */}

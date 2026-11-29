@@ -9,6 +9,7 @@ import {
   Puzzle,
 } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
+import { UmlyLogo } from './ui/UmlyLogo'
 import { getStoredProgress } from '../lib/storage'
 import { UmlCheatsheetModal } from './game/UmlCheatsheetModal'
 import { LEVEL_SUMMARIES } from '../data/levels'
@@ -54,13 +55,10 @@ export default function Header() {
           <div className="flex items-center gap-1.5 sm:gap-3 text-xs text-[var(--text-secondary)] min-w-0">
             <Link
               to="/"
-              className="flex items-center gap-1.5 pr-0.5 sm:pr-1 py-1 hover:opacity-80 transition-opacity shrink-0"
+              className="flex items-center pr-0.5 sm:pr-1 py-1 text-[var(--text-primary)] hover:opacity-80 transition-opacity shrink-0"
               title="UMLy Home"
             >
-              <span className="text-base">📐</span>
-              <span className="hidden sm:inline text-base font-extrabold text-[var(--text-primary)] tracking-tight">
-                UMLy
-              </span>
+              <UmlyLogo size="md" hideWordmarkOnMobile />
             </Link>
 
             <div className="hidden sm:block h-4 w-px bg-[var(--border-subtle)] shrink-0" />
@@ -68,11 +66,10 @@ export default function Header() {
             <nav className="flex items-center gap-1 sm:gap-1.5" aria-label="Main navigation">
               <Link
                 to="/workspace"
-                className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap ${
-                  isWorkspace
+                className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap ${isWorkspace
                     ? 'bg-gray-900 text-white dark:bg-white dark:text-neutral-900 shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)]'
-                }`}
+                  }`}
               >
                 <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
                 <span>Workspace</span>
@@ -80,11 +77,10 @@ export default function Header() {
 
               <Link
                 to="/puzzles"
-                className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap ${
-                  isPuzzles || currentLevel
+                className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap ${isPuzzles || currentLevel
                     ? 'bg-gray-900 text-white dark:bg-white dark:text-neutral-900 shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)]'
-                }`}
+                  }`}
               >
                 <Puzzle className="w-3.5 h-3.5 shrink-0" />
                 <span>Puzzles</span>
@@ -92,11 +88,10 @@ export default function Header() {
 
               <Link
                 to="/case-studies"
-                className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap ${
-                  isCaseStudies
+                className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-semibold transition-all whitespace-nowrap ${isCaseStudies
                     ? 'bg-gray-900 text-white dark:bg-white dark:text-neutral-900 shadow-xs'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)]'
-                }`}
+                  }`}
               >
                 <BookOpenText className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden xs:inline sm:inline">Case Studies</span>
