@@ -145,7 +145,7 @@ const DfdBaseNode = memo(
     const customH = typeof nodeData.height === 'number' ? nodeData.height : dims.h
     const handleVisibility = selected
       ? 'opacity-100'
-      : 'opacity-0 group-hover:opacity-100'
+      : 'opacity-0 pointer-events-none'
 
     const borderColor = nodeData.isHoveredByDrag
       ? 'var(--primary-btn)'

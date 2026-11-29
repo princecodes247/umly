@@ -130,7 +130,7 @@ export const ActorNode = memo(({ id, data, selected }: NodeProps) => {
     'var(--text-primary)'
   const handleVisibility = selected
     ? 'opacity-100'
-    : 'opacity-0 group-hover:opacity-100'
+    : 'opacity-0 pointer-events-none'
 
   const customW =
     typeof nodeData.width === 'number' ? nodeData.width : undefined

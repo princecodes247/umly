@@ -53,7 +53,13 @@ import {
 } from './canvasHelpers'
 import { getDefaultNodeBox, buildInitialNodeData } from './nodeFactory'
 import { buildStudioCommands } from './buildStudioCommands'
-import { QuickCreate } from './QuickCreate'
+import {
+  QuickCreatePreview,
+  parseHandleDir,
+  getTargetOptionsForDirection,
+  computeQuickCreatePlacement,
+  type QuickCreateDirection,
+} from './QuickCreate'
 import { StudioToolbar } from './StudioToolbar'
 import { StudioBottomDock } from './StudioBottomDock'
 import { StudioInspector } from './StudioInspector'
@@ -1140,10 +1146,44 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
   )
 
   const connectedInLastAttemptRef = useRef(false)
+  const isConnectingRef = useRef(false)
   const connectStartRef = useRef<{
     nodeId: string | null
     handleId: string | null
+    clientX: number
+    clientY: number
   } | null>(null)
+  const [hoveredHandle, setHoveredHandle] = useState<{
+    nodeId: string
+    dir: QuickCreateDirection
+  } | null>(null)
+  const [quickCreateCycleIndex, setQuickCreateCycleIndex] = useState(0)
+
+  useEffect(() => {
+    setQuickCreateCycleIndex(0)
+  }, [hoveredHandle?.nodeId, hoveredHandle?.dir])
+
+  useEffect(() => {
+    if (!hoveredHandle) return
+    const activeNode = nodes.find((n) => n.id === hoveredHandle.nodeId)
+    if (!activeNode) return
+    const opts = getTargetOptionsForDirection(
+      activeNode.type,
+      diagramType,
+      hoveredHandle.dir
+    )
+    if (opts.length <= 1) return
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') {
+        e.preventDefault()
+        e.stopPropagation()
+        setQuickCreateCycleIndex((i) => (i + 1) % opts.length)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [hoveredHandle, nodes, diagramType])
 
   const onConnect = useCallback(
     (params: Connection) => {
@@ -1261,11 +1301,26 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
 
   // Drop connection line on empty canvas -> open "Create Connected Element" menu (Item 2)
   const onConnectStart = useCallback(
-    (_event: MouseEvent | TouchEvent, params?: { nodeId?: string | null; handleId?: string | null }) => {
+    (
+      event: MouseEvent | TouchEvent,
+      params?: { nodeId?: string | null; handleId?: string | null }
+    ) => {
       connectedInLastAttemptRef.current = false
+      isConnectingRef.current = true
+      setHoveredHandle(null)
+      const clientX =
+        'touches' in event
+          ? event.touches[0]?.clientX ?? 0
+          : event.clientX
+      const clientY =
+        'touches' in event
+          ? event.touches[0]?.clientY ?? 0
+          : event.clientY
       connectStartRef.current = {
         nodeId: params?.nodeId ?? null,
         handleId: params?.handleId ?? null,
+        clientX,
+        clientY,
       }
     },
     []
@@ -1276,6 +1331,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
       event: MouseEvent | TouchEvent,
       connectionState: FinalConnectionState
     ) => {
+      isConnectingRef.current = false
       if (connectedInLastAttemptRef.current) return
       if (connectionState.isValid) return
       const fromNode = connectionState.fromNode
@@ -1289,6 +1345,71 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
         'changedTouches' in event
           ? event.changedTouches[0]?.clientY ?? 0
           : event.clientY
+
+      const startInfo = connectStartRef.current
+      const dragDist = startInfo
+        ? Math.hypot(clientX - startInfo.clientX, clientY - startInfo.clientY)
+        : 999
+
+      // Click (not drag) on a selected node's handle -> instant QuickCreate!
+      if (dragDist < 6) {
+        const dir = parseHandleDir(
+          connectionState.fromHandle?.id || startInfo?.handleId
+        )
+        if (dir) {
+          const opts = getTargetOptionsForDirection(
+            fromNode.type,
+            diagramType,
+            dir
+          )
+          const opt = opts[quickCreateCycleIndex % opts.length]
+          const placement = computeQuickCreatePlacement(
+            fromNode,
+            nodes,
+            dir,
+            opt
+          )
+          setHoveredHandle(null)
+          if (placement.snapTarget) {
+            pushSnapshot()
+            const fp = getFloatingEdgeParams(fromNode, placement.snapTarget)
+            const newEdge: Edge = {
+              id: `edge-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+              source: fromNode.id,
+              target: placement.snapTarget.id,
+              sourceHandle: toSourceHandleId(fp.sourcePos),
+              targetHandle: toTargetHandleId(fp.targetPos),
+              type: 'umlEdge',
+              selected: true,
+              data: {
+                relationshipType: placement.snapRelType,
+                routingStyle: defaultRoutingStyle,
+                ...(placement.snapRelType === 'er'
+                  ? {
+                      erSourceCardinality: 'one_only',
+                      erTargetCardinality: 'zero_or_many',
+                      erIdentifying: false,
+                    }
+                  : {}),
+              },
+            }
+            setEdges((eds) => [
+              ...eds.map((e) => ({ ...e, selected: false })),
+              newEdge,
+            ])
+          } else {
+            createConnectedElement(
+              fromNode.id,
+              opt.targetType,
+              opt.relationshipType,
+              { x: placement.rect.x, y: placement.rect.y },
+              true,
+              placement.boundaryResize
+            )
+          }
+          return
+        }
+      }
 
       // Check if dropped onto an existing node element (in case loose handle wasn't hit directly)
       const elemUnderCursor = document.elementFromPoint(clientX, clientY)
@@ -2545,6 +2666,36 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
           onDoubleClick={onCanvasDoubleClick}
           onDragOver={onDragOver}
           onDrop={onDrop}
+          onMouseOver={(e) => {
+            if (isConnectingRef.current) return
+            const handleEl = (e.target as HTMLElement | null)?.closest(
+              '.react-flow__handle'
+            ) as HTMLElement | null
+            if (!handleEl) return
+            const nodeId = handleEl.getAttribute('data-nodeid')
+            const handleId = handleEl.getAttribute('data-handleid')
+            const dir = parseHandleDir(handleId)
+            if (
+              nodeId &&
+              dir &&
+              selectedNodes.length === 1 &&
+              selectedNodes[0].id === nodeId
+            ) {
+              setHoveredHandle({ nodeId, dir })
+            }
+          }}
+          onMouseOut={(e) => {
+            const fromHandle = (e.target as HTMLElement | null)?.closest(
+              '.react-flow__handle'
+            )
+            if (!fromHandle) return
+            const toHandle = (e.relatedTarget as HTMLElement | null)?.closest(
+              '.react-flow__handle'
+            )
+            if (toHandle !== fromHandle) {
+              setHoveredHandle(null)
+            }
+          }}
           className="flex-1 h-full min-h-0 relative overflow-hidden bg-[var(--bg-secondary)] rounded-2xl border border-[var(--border-subtle)] shadow-xs"
         >
 
@@ -3209,57 +3360,22 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
               showInteractive={false}
               className="!mb-14 sm:!mb-0 !bg-[var(--bg-primary)] !border-[var(--border-default)] !rounded-xl !shadow-xs overflow-hidden"
             />
-            {/* Miro-style instant element creation & ghost preview */}
-            {selectedNodes.length === 1 &&
-              selectedEdges.length === 0 &&
+            {/* Unified QuickCreate ghost preview when hovering a selected node's handle */}
+            {hoveredHandle &&
+              selectedNodes.length === 1 &&
+              selectedNodes[0].id === hoveredHandle.nodeId &&
               (() => {
-                const active = nodes.find((n) => n.id === selectedNodes[0].id)
-                if (!active || active.type === 'boundary') return null
+                const active = nodes.find((n) => n.id === hoveredHandle.nodeId)
+                if (!active || active.type === 'boundary' || active.dragging) {
+                  return null
+                }
                 return (
-                  <QuickCreate
+                  <QuickCreatePreview
                     sourceNode={active}
                     allNodes={nodes}
                     diagramType={diagramType}
-                    onCreate={(targetType, relType, topLeft, boundaryResize) =>
-                      createConnectedElement(
-                        active.id,
-                        targetType,
-                        relType,
-                        topLeft,
-                        true,
-                        boundaryResize
-                      )
-                    }
-                    onConnectExisting={(targetNodeId, relType) => {
-                      const targetNode = nodes.find((n) => n.id === targetNodeId)
-                      if (!targetNode) return
-                      pushSnapshot()
-                      const fp = getFloatingEdgeParams(active, targetNode)
-                      const newEdge: Edge = {
-                        id: `edge-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-                        source: active.id,
-                        target: targetNodeId,
-                        sourceHandle: toSourceHandleId(fp.sourcePos),
-                        targetHandle: toTargetHandleId(fp.targetPos),
-                        type: 'umlEdge',
-                        selected: true,
-                        data: {
-                          relationshipType: relType,
-                          routingStyle: defaultRoutingStyle,
-                          ...(relType === 'er'
-                            ? {
-                                erSourceCardinality: 'one_only',
-                                erTargetCardinality: 'zero_or_many',
-                                erIdentifying: false,
-                              }
-                            : {}),
-                        },
-                      }
-                      setEdges((eds) => [
-                        ...eds.map((e) => ({ ...e, selected: false })),
-                        newEdge,
-                      ])
-                    }}
+                    hoverDir={hoveredHandle.dir}
+                    cycleIndex={quickCreateCycleIndex}
                   />
                 )
               })()}

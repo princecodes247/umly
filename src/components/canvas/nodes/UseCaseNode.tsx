@@ -108,7 +108,7 @@ export const UseCaseNode = memo(({ id, data, selected }: NodeProps) => {
   const accent = NODE_ACCENT_STYLES[nodeData.accentColor || 'default'] || NODE_ACCENT_STYLES.default
   const handleVisibility = selected
     ? 'opacity-100'
-    : 'opacity-0 group-hover:opacity-100'
+    : 'opacity-0 pointer-events-none'
 
   const customW =
     typeof nodeData.width === 'number' ? nodeData.width : undefined
