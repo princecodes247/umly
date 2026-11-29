@@ -32,15 +32,7 @@ import { motion, AnimatePresence } from 'motion/react'
 import {
   AlertCircle,
   X,
-  CircleDot,
-  User,
-  StickyNote,
   Check,
-  Table2,
-  Boxes,
-  Cpu,
-  HardDrive,
-  SquareUser,
 } from 'lucide-react'
 
 import { UmlMarkers } from '../canvas/UmlMarkers'
@@ -67,9 +59,9 @@ import { ConfirmDialog } from '../ui/ConfirmDialog'
 import {
   CanvasContextMenu,
   ContextMenuItem,
-  ContextMenuHeader,
   ContextMenuDivider,
 } from './CanvasContextMenu'
+import { DropCreateMenu } from './DropCreateMenu'
 import { DIAGRAM_TEMPLATES } from '../../data/templates'
 import {
   exportDiagramAsPng,
@@ -2980,219 +2972,13 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
 
           {/* Drop Connection on Empty Canvas: "Create Connected Element" Menu */}
           <AnimatePresence>
-            {dropCreateMenu &&
-              (() => {
-                type DropTargetOption = {
-                  key: string
-                  targetType: Parameters<typeof createConnectedElement>[1]
-                  rel: UmlRelationshipType
-                  label: string
-                  hint: string
-                  icon: React.ReactNode
-                }
-
-                const targetOptions: DropTargetOption[] =
-                  dropCreateMenu.sourceNodeType === 'erEntity'
-                    ? [
-                        {
-                          key: 'er-entity',
-                          targetType: 'erEntity',
-                          rel: 'er',
-                          label: 'Entity',
-                          hint: '1 : N',
-                          icon: <Table2 className="w-4 h-4 text-[#2383e2]" />,
-                        },
-                      ]
-                    : dropCreateMenu.sourceNodeType === 'umlClass'
-                      ? [
-                          {
-                            key: 'uml-assoc',
-                            targetType: 'umlClass',
-                            rel: 'association',
-                            label: 'Class (Association)',
-                            hint: '──',
-                            icon: <Boxes className="w-4 h-4 text-[#2383e2]" />,
-                          },
-                          {
-                            key: 'uml-gen',
-                            targetType: 'umlClass',
-                            rel: 'generalization',
-                            label: 'Class (Inherits)',
-                            hint: '──▷',
-                            icon: <Boxes className="w-4 h-4 text-[#2383e2]" />,
-                          },
-                          {
-                            key: 'uml-real',
-                            targetType: 'umlClass',
-                            rel: 'realization',
-                            label: 'Interface (Impl)',
-                            hint: '- -▷',
-                            icon: <Boxes className="w-4 h-4 text-[#2383e2]" />,
-                          },
-                          {
-                            key: 'uml-agg',
-                            targetType: 'umlClass',
-                            rel: 'aggregation',
-                            label: 'Class (Aggregation)',
-                            hint: '◇──',
-                            icon: <Boxes className="w-4 h-4 text-[#2383e2]" />,
-                          },
-                          {
-                            key: 'uml-comp',
-                            targetType: 'umlClass',
-                            rel: 'composition',
-                            label: 'Class (Composition)',
-                            hint: '◆──',
-                            icon: <Boxes className="w-4 h-4 text-[#2383e2]" />,
-                          },
-                          {
-                            key: 'uml-dep',
-                            targetType: 'umlClass',
-                            rel: 'dependency',
-                            label: 'Class (Dependency)',
-                            hint: '- - >',
-                            icon: <Boxes className="w-4 h-4 text-[#2383e2]" />,
-                          },
-                        ]
-                      : dropCreateMenu.sourceNodeType === 'dfdProcess' ||
-                          dropCreateMenu.sourceNodeType === 'dfdDataStore' ||
-                          dropCreateMenu.sourceNodeType === 'dfdExternalEntity'
-                        ? [
-                            {
-                              key: 'dfd-process',
-                              targetType: 'dfdProcess',
-                              rel: 'data_flow',
-                              label: 'Process',
-                              hint: 'flow',
-                              icon: <Cpu className="w-4 h-4 text-[#2383e2]" />,
-                            },
-                            ...(dropCreateMenu.sourceNodeType === 'dfdProcess'
-                              ? [
-                                  {
-                                    key: 'dfd-store',
-                                    targetType: 'dfdDataStore' as const,
-                                    rel: 'data_flow' as const,
-                                    label: 'Data Store',
-                                    hint: 'flow',
-                                    icon: (
-                                      <HardDrive className="w-4 h-4 text-[#448361]" />
-                                    ),
-                                  },
-                                  {
-                                    key: 'dfd-ext',
-                                    targetType: 'dfdExternalEntity' as const,
-                                    rel: 'data_flow' as const,
-                                    label: 'External Entity',
-                                    hint: 'flow',
-                                    icon: (
-                                      <SquareUser className="w-4 h-4 text-[#9065b0]" />
-                                    ),
-                                  },
-                                ]
-                              : []),
-                          ]
-                        : dropCreateMenu.sourceNodeType === 'actor'
-                          ? [
-                              {
-                                key: 'uc-usecase',
-                                targetType: 'useCase',
-                                rel: 'association',
-                                label: 'Use Case',
-                                hint: 'Association',
-                                icon: (
-                                  <CircleDot className="w-4 h-4 text-[#2383e2]" />
-                                ),
-                              },
-                              {
-                                key: 'uc-parent-actor',
-                                targetType: 'actor',
-                                rel: 'generalization',
-                                label: 'Parent Actor',
-                                hint: 'Inherit —▷',
-                                icon: <User className="w-4 h-4 text-[#9065b0]" />,
-                              },
-                            ]
-                          : [
-                              {
-                                key: 'uc-include',
-                                targetType: 'useCase',
-                                rel: 'include',
-                                label: 'Use Case',
-                                hint: '«include»',
-                                icon: (
-                                  <CircleDot className="w-4 h-4 text-[#2383e2]" />
-                                ),
-                              },
-                              {
-                                key: 'uc-extend',
-                                targetType: 'useCase',
-                                rel: 'extend',
-                                label: 'Use Case',
-                                hint: '«extend»',
-                                icon: (
-                                  <CircleDot className="w-4 h-4 text-[#cb912f]" />
-                                ),
-                              },
-                              {
-                                key: 'uc-actor',
-                                targetType: 'actor',
-                                rel: 'association',
-                                label: 'Actor',
-                                hint: 'Association',
-                                icon: (
-                                  <User className="w-4 h-4 text-[var(--text-secondary)]" />
-                                ),
-                              },
-                            ]
-
-                return (
-                  <CanvasContextMenu
-                    x={dropCreateMenu.clientX}
-                    y={dropCreateMenu.clientY}
-                    estimatedHeight={targetOptions.length * 36 + 80}
-                  >
-                    <ContextMenuHeader label="Connect to new" />
-                    {targetOptions.map((opt) => (
-                      <ContextMenuItem
-                        key={opt.key}
-                        label={opt.label}
-                        icon={opt.icon}
-                        shortcut={opt.hint}
-                        onClick={() => {
-                          createConnectedElement(
-                            dropCreateMenu.sourceNodeId,
-                            opt.targetType,
-                            opt.rel,
-                            {
-                              x: dropCreateMenu.flowX,
-                              y: dropCreateMenu.flowY,
-                            }
-                          )
-                          setDropCreateMenu(null)
-                        }}
-                      />
-                    ))}
-                    <ContextMenuDivider />
-                    <ContextMenuItem
-                      label="Note"
-                      icon={<StickyNote className="w-4 h-4 text-[#cb912f]" />}
-                      shortcut="Link"
-                      onClick={() => {
-                        createConnectedElement(
-                          dropCreateMenu.sourceNodeId,
-                          'note',
-                          'association',
-                          {
-                            x: dropCreateMenu.flowX,
-                            y: dropCreateMenu.flowY,
-                          }
-                        )
-                        setDropCreateMenu(null)
-                      }}
-                    />
-                  </CanvasContextMenu>
-                )
-              })()}
+            {dropCreateMenu && (
+              <DropCreateMenu
+                menu={dropCreateMenu}
+                onSelect={createConnectedElement}
+                onClose={() => setDropCreateMenu(null)}
+              />
+            )}
           </AnimatePresence>
 
           {/* Right-Click Edge Context Menu (Item 2) */}
