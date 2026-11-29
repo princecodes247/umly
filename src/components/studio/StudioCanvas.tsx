@@ -231,6 +231,8 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
   const [snapToGrid, setSnapToGrid] = useState(false)
   const [snapObjects, setSnapObjects] = useState(true)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const contextMenuTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastContextMenuCloseAtRef = useRef(0)
 
   // Version history snapshots
   const [snapshots, setSnapshots] = useState<DiagramSnapshot[]>(() =>
@@ -515,6 +517,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
     const handlePointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null
       if (target?.closest('.floating-context-menu')) return
+      lastContextMenuCloseAtRef.current = Date.now()
       setDropCreateMenu(null)
       setEdgeContextMenu(null)
       setNodeContextMenu(null)
@@ -1566,63 +1569,99 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
     [nodes, pushSnapshot, setEdges, showValidationWarning]
   )
 
+  useEffect(() => {
+    return () => {
+      if (contextMenuTimerRef.current) {
+        clearTimeout(contextMenuTimerRef.current)
+      }
+    }
+  }, [])
+
+  const scheduleContextMenuOpen = useCallback(
+    (openFn: () => void) => {
+      if (contextMenuTimerRef.current) {
+        clearTimeout(contextMenuTimerRef.current)
+        contextMenuTimerRef.current = null
+      }
+      const wasOpenOrJustClosed =
+        Boolean(
+          edgeContextMenu || nodeContextMenu || paneContextMenu || dropCreateMenu
+        ) || Date.now() - lastContextMenuCloseAtRef.current < 120
+
+      setDropCreateMenu(null)
+      setEdgeContextMenu(null)
+      setNodeContextMenu(null)
+      setPaneContextMenu(null)
+
+      if (wasOpenOrJustClosed) {
+        contextMenuTimerRef.current = setTimeout(() => {
+          contextMenuTimerRef.current = null
+          openFn()
+        }, 70)
+      } else {
+        openFn()
+      }
+    },
+    [edgeContextMenu, nodeContextMenu, paneContextMenu, dropCreateMenu]
+  )
+
   // Right-click on edge opens context menu to change relationship type or routing (Item 2)
   const onEdgeContextMenu = useCallback(
     (event: React.MouseEvent, edge: Edge) => {
       event.preventDefault()
-      setDropCreateMenu(null)
-      setNodeContextMenu(null)
-      setPaneContextMenu(null)
-      setEdgeContextMenu({
-        edgeId: edge.id,
-        clientX: event.clientX,
-        clientY: event.clientY,
+      const { clientX, clientY } = event
+      scheduleContextMenuOpen(() => {
+        setEdgeContextMenu({
+          edgeId: edge.id,
+          clientX,
+          clientY,
+        })
       })
     },
-    []
+    [scheduleContextMenuOpen]
   )
 
   // Right-click on node opens element context menu
   const onNodeContextMenu = useCallback(
     (event: React.MouseEvent, node: Node) => {
       event.preventDefault()
-      setDropCreateMenu(null)
-      setEdgeContextMenu(null)
-      setPaneContextMenu(null)
+      const { clientX, clientY } = event
       setNodes((nds) =>
         nds.map((n) =>
           n.id === node.id ? { ...n, selected: true } : { ...n, selected: false }
         )
       )
       setEdges((eds) => eds.map((e) => ({ ...e, selected: false })))
-      setNodeContextMenu({
-        nodeId: node.id,
-        clientX: event.clientX,
-        clientY: event.clientY,
+      scheduleContextMenuOpen(() => {
+        setNodeContextMenu({
+          nodeId: node.id,
+          clientX,
+          clientY,
+        })
       })
     },
-    [setNodes, setEdges]
+    [setNodes, setEdges, scheduleContextMenuOpen]
   )
 
   // Right-click on empty canvas opens canvas context menu
   const onPaneContextMenu = useCallback(
     (event: MouseEvent | React.MouseEvent) => {
       event.preventDefault()
-      setDropCreateMenu(null)
-      setEdgeContextMenu(null)
-      setNodeContextMenu(null)
+      const { clientX, clientY } = event
       const flowPos = reactFlowInstance.screenToFlowPosition({
-        x: event.clientX,
-        y: event.clientY,
+        x: clientX,
+        y: clientY,
       })
-      setPaneContextMenu({
-        clientX: event.clientX,
-        clientY: event.clientY,
-        flowX: flowPos.x,
-        flowY: flowPos.y,
+      scheduleContextMenuOpen(() => {
+        setPaneContextMenu({
+          clientX,
+          clientY,
+          flowX: flowPos.x,
+          flowY: flowPos.y,
+        })
       })
     },
-    [reactFlowInstance]
+    [reactFlowInstance, scheduleContextMenuOpen]
   )
 
   // Selection change
