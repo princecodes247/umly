@@ -75,6 +75,7 @@ export function CanvasContextMenu({
 
 interface ContextMenuItemProps {
   label: string
+  icon?: React.ReactNode
   shortcut?: string
   checked?: boolean
   danger?: boolean
@@ -84,6 +85,7 @@ interface ContextMenuItemProps {
 
 export function ContextMenuItem({
   label,
+  icon,
   shortcut,
   checked,
   danger,
@@ -102,9 +104,10 @@ export function ContextMenuItem({
       }`}
     >
       <span className="w-9 shrink-0 flex items-center justify-center">
-        {checked && (
-          <Check className="w-4 h-4 text-[var(--primary-btn)] stroke-[2.2]" />
-        )}
+        {icon ??
+          (checked && (
+            <Check className="w-4 h-4 text-[var(--primary-btn)] stroke-[2.2]" />
+          ))}
       </span>
       <span className="flex-1 truncate font-normal leading-snug">{label}</span>
       {shortcut && (
@@ -113,6 +116,14 @@ export function ContextMenuItem({
         </span>
       )}
     </button>
+  )
+}
+
+export function ContextMenuHeader({ label }: { label: string }) {
+  return (
+    <div className="pl-9 pr-4 pt-1 pb-1 text-[11px] font-medium text-[var(--text-tertiary)]">
+      {label}
+    </div>
   )
 }
 

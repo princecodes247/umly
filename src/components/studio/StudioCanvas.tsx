@@ -67,9 +67,9 @@ import { ConfirmDialog } from '../ui/ConfirmDialog'
 import {
   CanvasContextMenu,
   ContextMenuItem,
+  ContextMenuHeader,
   ContextMenuDivider,
 } from './CanvasContextMenu'
-import { computeViewportSafePosition } from '../../lib/viewportPosition'
 import { DIAGRAM_TEMPLATES } from '../../data/templates'
 import {
   exportDiagramAsPng,
@@ -2978,75 +2978,190 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
             )}
           </AnimatePresence>
 
-          {/* Drop Connection on Empty Canvas: "Create Connected Element" Menu (Item 2) */}
+          {/* Drop Connection on Empty Canvas: "Create Connected Element" Menu */}
           <AnimatePresence>
-            {dropCreateMenu && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.94, y: 4 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.94, y: 4 }}
-                transition={{ duration: 0.12 }}
-                style={{
-                  position: 'fixed',
-                  ...computeViewportSafePosition(
-                    dropCreateMenu.clientX,
-                    dropCreateMenu.clientY,
-                    208,
-                    200
-                  ),
-                  zIndex: 100000,
-                }}
-                className="floating-context-menu studio-bottom-dock w-52 p-1.5 rounded-[9px] bg-[var(--bg-primary)] border border-[var(--border-default)] shadow-2xl text-xs font-sans"
-              >
-                <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] font-mono">
-                  Connect to New...
-                </div>
-                {dropCreateMenu.sourceNodeType === 'erEntity' ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        createConnectedElement(
-                          dropCreateMenu.sourceNodeId,
-                          'erEntity',
-                          'er',
+            {dropCreateMenu &&
+              (() => {
+                type DropTargetOption = {
+                  key: string
+                  targetType: Parameters<typeof createConnectedElement>[1]
+                  rel: UmlRelationshipType
+                  label: string
+                  hint: string
+                  icon: React.ReactNode
+                }
+
+                const targetOptions: DropTargetOption[] =
+                  dropCreateMenu.sourceNodeType === 'erEntity'
+                    ? [
+                        {
+                          key: 'er-entity',
+                          targetType: 'erEntity',
+                          rel: 'er',
+                          label: 'Entity',
+                          hint: '1 : N',
+                          icon: <Table2 className="w-4 h-4 text-[#2383e2]" />,
+                        },
+                      ]
+                    : dropCreateMenu.sourceNodeType === 'umlClass'
+                      ? [
                           {
-                            x: dropCreateMenu.flowX,
-                            y: dropCreateMenu.flowY,
-                          }
-                        )
-                        setDropCreateMenu(null)
-                      }}
-                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--hover-bg)] text-[var(--text-primary)] transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <Table2 className="w-3.5 h-3.5 text-[#2383e2]" />
-                        <span>Entity</span>
-                      </span>
-                      <span className="text-[10px] font-mono text-[var(--text-tertiary)]">
-                        1 : N
-                      </span>
-                    </button>
-                  </>
-                ) : dropCreateMenu.sourceNodeType === 'umlClass' ? (
-                  <>
-                    {(
-                      [
-                        { rel: 'association', label: 'Class (Association)', badge: '──' },
-                        { rel: 'generalization', label: 'Class (Inherits)', badge: '──▷' },
-                        { rel: 'realization', label: 'Interface (Impl)', badge: '- -▷' },
-                        { rel: 'aggregation', label: 'Class (Aggregation)', badge: '◇──' },
-                        { rel: 'composition', label: 'Class (Composition)', badge: '◆──' },
-                        { rel: 'dependency', label: 'Class (Dependency)', badge: '- - >' },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.rel}
-                        type="button"
+                            key: 'uml-assoc',
+                            targetType: 'umlClass',
+                            rel: 'association',
+                            label: 'Class (Association)',
+                            hint: '──',
+                            icon: <Boxes className="w-4 h-4 text-[#2383e2]" />,
+                          },
+                          {
+                            key: 'uml-gen',
+                            targetType: 'umlClass',
+                            rel: 'generalization',
+                            label: 'Class (Inherits)',
+                            hint: '──▷',
+                            icon: <Boxes className="w-4 h-4 text-[#2383e2]" />,
+                          },
+                          {
+                            key: 'uml-real',
+                            targetType: 'umlClass',
+                            rel: 'realization',
+                            label: 'Interface (Impl)',
+                            hint: '- -▷',
+                            icon: <Boxes className="w-4 h-4 text-[#2383e2]" />,
+                          },
+                          {
+                            key: 'uml-agg',
+                            targetType: 'umlClass',
+                            rel: 'aggregation',
+                            label: 'Class (Aggregation)',
+                            hint: '◇──',
+                            icon: <Boxes className="w-4 h-4 text-[#2383e2]" />,
+                          },
+                          {
+                            key: 'uml-comp',
+                            targetType: 'umlClass',
+                            rel: 'composition',
+                            label: 'Class (Composition)',
+                            hint: '◆──',
+                            icon: <Boxes className="w-4 h-4 text-[#2383e2]" />,
+                          },
+                          {
+                            key: 'uml-dep',
+                            targetType: 'umlClass',
+                            rel: 'dependency',
+                            label: 'Class (Dependency)',
+                            hint: '- - >',
+                            icon: <Boxes className="w-4 h-4 text-[#2383e2]" />,
+                          },
+                        ]
+                      : dropCreateMenu.sourceNodeType === 'dfdProcess' ||
+                          dropCreateMenu.sourceNodeType === 'dfdDataStore' ||
+                          dropCreateMenu.sourceNodeType === 'dfdExternalEntity'
+                        ? [
+                            {
+                              key: 'dfd-process',
+                              targetType: 'dfdProcess',
+                              rel: 'data_flow',
+                              label: 'Process',
+                              hint: 'flow',
+                              icon: <Cpu className="w-4 h-4 text-[#2383e2]" />,
+                            },
+                            ...(dropCreateMenu.sourceNodeType === 'dfdProcess'
+                              ? [
+                                  {
+                                    key: 'dfd-store',
+                                    targetType: 'dfdDataStore' as const,
+                                    rel: 'data_flow' as const,
+                                    label: 'Data Store',
+                                    hint: 'flow',
+                                    icon: (
+                                      <HardDrive className="w-4 h-4 text-[#448361]" />
+                                    ),
+                                  },
+                                  {
+                                    key: 'dfd-ext',
+                                    targetType: 'dfdExternalEntity' as const,
+                                    rel: 'data_flow' as const,
+                                    label: 'External Entity',
+                                    hint: 'flow',
+                                    icon: (
+                                      <SquareUser className="w-4 h-4 text-[#9065b0]" />
+                                    ),
+                                  },
+                                ]
+                              : []),
+                          ]
+                        : dropCreateMenu.sourceNodeType === 'actor'
+                          ? [
+                              {
+                                key: 'uc-usecase',
+                                targetType: 'useCase',
+                                rel: 'association',
+                                label: 'Use Case',
+                                hint: 'Association',
+                                icon: (
+                                  <CircleDot className="w-4 h-4 text-[#2383e2]" />
+                                ),
+                              },
+                              {
+                                key: 'uc-parent-actor',
+                                targetType: 'actor',
+                                rel: 'generalization',
+                                label: 'Parent Actor',
+                                hint: 'Inherit —▷',
+                                icon: <User className="w-4 h-4 text-[#9065b0]" />,
+                              },
+                            ]
+                          : [
+                              {
+                                key: 'uc-include',
+                                targetType: 'useCase',
+                                rel: 'include',
+                                label: 'Use Case',
+                                hint: '«include»',
+                                icon: (
+                                  <CircleDot className="w-4 h-4 text-[#2383e2]" />
+                                ),
+                              },
+                              {
+                                key: 'uc-extend',
+                                targetType: 'useCase',
+                                rel: 'extend',
+                                label: 'Use Case',
+                                hint: '«extend»',
+                                icon: (
+                                  <CircleDot className="w-4 h-4 text-[#cb912f]" />
+                                ),
+                              },
+                              {
+                                key: 'uc-actor',
+                                targetType: 'actor',
+                                rel: 'association',
+                                label: 'Actor',
+                                hint: 'Association',
+                                icon: (
+                                  <User className="w-4 h-4 text-[var(--text-secondary)]" />
+                                ),
+                              },
+                            ]
+
+                return (
+                  <CanvasContextMenu
+                    x={dropCreateMenu.clientX}
+                    y={dropCreateMenu.clientY}
+                    estimatedHeight={targetOptions.length * 36 + 80}
+                  >
+                    <ContextMenuHeader label="Connect to new" />
+                    {targetOptions.map((opt) => (
+                      <ContextMenuItem
+                        key={opt.key}
+                        label={opt.label}
+                        icon={opt.icon}
+                        shortcut={opt.hint}
                         onClick={() => {
                           createConnectedElement(
                             dropCreateMenu.sourceNodeId,
-                            'umlClass',
+                            opt.targetType,
                             opt.rel,
                             {
                               x: dropCreateMenu.flowX,
@@ -3055,107 +3170,17 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
                           )
                           setDropCreateMenu(null)
                         }}
-                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--hover-bg)] text-[var(--text-primary)] transition-colors cursor-pointer"
-                      >
-                        <span className="flex items-center gap-2 font-medium">
-                          <Boxes className="w-3.5 h-3.5 text-[#2383e2]" />
-                          <span>{opt.label}</span>
-                        </span>
-                        <span className="text-[10px] font-mono text-[var(--text-tertiary)]">
-                          {opt.badge}
-                        </span>
-                      </button>
+                      />
                     ))}
-                  </>
-                ) : dropCreateMenu.sourceNodeType === 'dfdProcess' ||
-                  dropCreateMenu.sourceNodeType === 'dfdDataStore' ||
-                  dropCreateMenu.sourceNodeType === 'dfdExternalEntity' ? (
-                  <>
-                    <button
-                      type="button"
+                    <ContextMenuDivider />
+                    <ContextMenuItem
+                      label="Note"
+                      icon={<StickyNote className="w-4 h-4 text-[#cb912f]" />}
+                      shortcut="Link"
                       onClick={() => {
                         createConnectedElement(
                           dropCreateMenu.sourceNodeId,
-                          'dfdProcess',
-                          'data_flow',
-                          {
-                            x: dropCreateMenu.flowX,
-                            y: dropCreateMenu.flowY,
-                          }
-                        )
-                        setDropCreateMenu(null)
-                      }}
-                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--hover-bg)] text-[var(--text-primary)] transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <Cpu className="w-3.5 h-3.5 text-[#2383e2]" />
-                        <span>Process</span>
-                      </span>
-                      <span className="text-[10px] font-mono text-[var(--text-tertiary)]">
-                        flow
-                      </span>
-                    </button>
-                    {dropCreateMenu.sourceNodeType === 'dfdProcess' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            createConnectedElement(
-                              dropCreateMenu.sourceNodeId,
-                              'dfdDataStore',
-                              'data_flow',
-                              {
-                                x: dropCreateMenu.flowX,
-                                y: dropCreateMenu.flowY,
-                              }
-                            )
-                            setDropCreateMenu(null)
-                          }}
-                          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--hover-bg)] text-[var(--text-primary)] transition-colors cursor-pointer"
-                        >
-                          <span className="flex items-center gap-2 font-medium">
-                            <HardDrive className="w-3.5 h-3.5 text-[#448361]" />
-                            <span>Data Store</span>
-                          </span>
-                          <span className="text-[10px] font-mono text-[var(--text-tertiary)]">
-                            flow
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            createConnectedElement(
-                              dropCreateMenu.sourceNodeId,
-                              'dfdExternalEntity',
-                              'data_flow',
-                              {
-                                x: dropCreateMenu.flowX,
-                                y: dropCreateMenu.flowY,
-                              }
-                            )
-                            setDropCreateMenu(null)
-                          }}
-                          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--hover-bg)] text-[var(--text-primary)] transition-colors cursor-pointer"
-                        >
-                          <span className="flex items-center gap-2 font-medium">
-                            <SquareUser className="w-3.5 h-3.5 text-[#9065b0]" />
-                            <span>External Entity</span>
-                          </span>
-                          <span className="text-[10px] font-mono text-[var(--text-tertiary)]">
-                            flow
-                          </span>
-                        </button>
-                      </>
-                    )}
-                  </>
-                ) : dropCreateMenu.sourceNodeType === 'actor' ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        createConnectedElement(
-                          dropCreateMenu.sourceNodeId,
-                          'useCase',
+                          'note',
                           'association',
                           {
                             x: dropCreateMenu.flowX,
@@ -3164,143 +3189,10 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
                         )
                         setDropCreateMenu(null)
                       }}
-                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--hover-bg)] text-[var(--text-primary)] transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <CircleDot className="w-3.5 h-3.5 text-[#2383e2]" />
-                        <span>Use Case</span>
-                      </span>
-                      <span className="text-[10px] font-mono text-[var(--text-tertiary)]">
-                        Association
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        createConnectedElement(
-                          dropCreateMenu.sourceNodeId,
-                          'actor',
-                          'generalization',
-                          {
-                            x: dropCreateMenu.flowX,
-                            y: dropCreateMenu.flowY,
-                          }
-                        )
-                        setDropCreateMenu(null)
-                      }}
-                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--hover-bg)] text-[var(--text-primary)] transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <User className="w-3.5 h-3.5 text-[#9065b0]" />
-                        <span>Parent Actor</span>
-                      </span>
-                      <span className="text-[10px] font-mono text-[var(--text-tertiary)]">
-                        Inherit —▷
-                      </span>
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        createConnectedElement(
-                          dropCreateMenu.sourceNodeId,
-                          'useCase',
-                          'include',
-                          {
-                            x: dropCreateMenu.flowX,
-                            y: dropCreateMenu.flowY,
-                          }
-                        )
-                        setDropCreateMenu(null)
-                      }}
-                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--hover-bg)] text-[var(--text-primary)] transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <CircleDot className="w-3.5 h-3.5 text-[#2383e2]" />
-                        <span>Use Case</span>
-                      </span>
-                      <span className="text-[10px] font-mono text-[#2383e2]">
-                        «include»
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        createConnectedElement(
-                          dropCreateMenu.sourceNodeId,
-                          'useCase',
-                          'extend',
-                          {
-                            x: dropCreateMenu.flowX,
-                            y: dropCreateMenu.flowY,
-                          }
-                        )
-                        setDropCreateMenu(null)
-                      }}
-                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--hover-bg)] text-[var(--text-primary)] transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <CircleDot className="w-3.5 h-3.5 text-[#cb912f]" />
-                        <span>Use Case</span>
-                      </span>
-                      <span className="text-[10px] font-mono text-[#cb912f]">
-                        «extend»
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        createConnectedElement(
-                          dropCreateMenu.sourceNodeId,
-                          'actor',
-                          'association',
-                          {
-                            x: dropCreateMenu.flowX,
-                            y: dropCreateMenu.flowY,
-                          }
-                        )
-                        setDropCreateMenu(null)
-                      }}
-                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--hover-bg)] text-[var(--text-primary)] transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <User className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
-                        <span>Actor</span>
-                      </span>
-                      <span className="text-[10px] font-mono text-[var(--text-tertiary)]">
-                        Association
-                      </span>
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    createConnectedElement(
-                      dropCreateMenu.sourceNodeId,
-                      'note',
-                      'association',
-                      {
-                        x: dropCreateMenu.flowX,
-                        y: dropCreateMenu.flowY,
-                      }
-                    )
-                    setDropCreateMenu(null)
-                  }}
-                  className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--hover-bg)] text-[var(--text-primary)] transition-colors cursor-pointer"
-                >
-                  <span className="flex items-center gap-2 font-medium">
-                    <StickyNote className="w-3.5 h-3.5 text-[#cb912f]" />
-                    <span>Note</span>
-                  </span>
-                  <span className="text-[10px] font-mono text-[var(--text-tertiary)]">
-                    Link
-                  </span>
-                </button>
-              </motion.div>
-            )}
+                    />
+                  </CanvasContextMenu>
+                )
+              })()}
           </AnimatePresence>
 
           {/* Right-Click Edge Context Menu (Item 2) */}
