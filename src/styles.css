@@ -517,3 +517,13 @@ svg.react-flow__edges:has(.react-flow__edge.updating),
 .react-flow__edgeupdater:active {
   cursor: grabbing !important;
 }
+
+/* Custom Cursor System: hide native cursor only inside the canvas on fine-pointer devices */
+@media (pointer: fine) {
+  html.custom-cursor-active .react-flow,
+  html.custom-cursor-active .react-flow *,
+  html.custom-cursor-active .react-flow *::before,
+  html.custom-cursor-active .react-flow *::after {
+    cursor: none !important;
+  }
+}

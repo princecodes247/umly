@@ -3,6 +3,7 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 import Footer from '../components/Footer'
 import Header from '../components/Header'
+import { CustomCursor } from '../components/ui/CustomCursor'
 
 import appCss from '../styles.css?url'
 
@@ -73,6 +74,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           {children}
         </div>
         {!isFullViewportPage && !isLandingPage && <Footer />}
+        <CustomCursor />
         <TanStackDevtools
           config={{
             position: 'bottom-right',
