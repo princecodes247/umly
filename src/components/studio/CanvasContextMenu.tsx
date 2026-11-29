@@ -1,6 +1,10 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { Check } from 'lucide-react'
+import {
+  computeViewportSafePosition,
+  DEFAULT_VIEWPORT_MARGIN,
+} from '../../lib/viewportPosition'
 
 interface CanvasContextMenuProps {
   x: number
@@ -9,44 +13,7 @@ interface CanvasContextMenuProps {
   children: React.ReactNode
 }
 
-const VIEWPORT_MARGIN = 8
 const MENU_WIDTH = 252
-
-function computeViewportSafePosition(
-  x: number,
-  y: number,
-  width: number,
-  height: number
-) {
-  if (typeof window === 'undefined') {
-    return { left: x, top: y }
-  }
-
-  const vw = window.innerWidth
-  const vh = window.innerHeight
-
-  // Flip horizontally if opening right would overflow, then clamp strictly inside viewport
-  let left = x
-  if (left + width > vw - VIEWPORT_MARGIN && x - width >= VIEWPORT_MARGIN) {
-    left = x - width
-  }
-  left = Math.max(
-    VIEWPORT_MARGIN,
-    Math.min(left, Math.max(VIEWPORT_MARGIN, vw - width - VIEWPORT_MARGIN))
-  )
-
-  // Flip vertically if opening down would overflow and there is more room above, then clamp strictly
-  let top = y
-  if (top + height > vh - VIEWPORT_MARGIN && y - height >= VIEWPORT_MARGIN) {
-    top = y - height
-  }
-  top = Math.max(
-    VIEWPORT_MARGIN,
-    Math.min(top, Math.max(VIEWPORT_MARGIN, vh - height - VIEWPORT_MARGIN))
-  )
-
-  return { left, top }
-}
 
 export function CanvasContextMenu({
   x,
@@ -95,8 +62,8 @@ export function CanvasContextMenu({
         position: 'fixed',
         left: pos.left,
         top: pos.top,
-        maxHeight: `calc(100vh - ${VIEWPORT_MARGIN * 2}px)`,
-        maxWidth: `calc(100vw - ${VIEWPORT_MARGIN * 2}px)`,
+        maxHeight: `calc(100vh - ${DEFAULT_VIEWPORT_MARGIN * 2}px)`,
+        maxWidth: `calc(100vw - ${DEFAULT_VIEWPORT_MARGIN * 2}px)`,
         zIndex: 100000,
       }}
       className="floating-context-menu w-[252px] py-1.5 rounded-[12px] bg-[var(--bg-primary)] border border-[var(--border-subtle)] shadow-[0_10px_36px_rgba(15,23,42,0.14)] dark:shadow-[0_12px_38px_rgba(0,0,0,0.45)] text-[13px] font-sans select-none overflow-y-auto overflow-x-hidden"

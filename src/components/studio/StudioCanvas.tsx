@@ -69,6 +69,7 @@ import {
   ContextMenuItem,
   ContextMenuDivider,
 } from './CanvasContextMenu'
+import { computeViewportSafePosition } from '../../lib/viewportPosition'
 import { DIAGRAM_TEMPLATES } from '../../data/templates'
 import {
   exportDiagramAsPng,
@@ -2987,8 +2988,12 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
                 transition={{ duration: 0.12 }}
                 style={{
                   position: 'fixed',
-                  left: Math.min(dropCreateMenu.clientX, window.innerWidth - 220),
-                  top: Math.min(dropCreateMenu.clientY, window.innerHeight - 200),
+                  ...computeViewportSafePosition(
+                    dropCreateMenu.clientX,
+                    dropCreateMenu.clientY,
+                    208,
+                    200
+                  ),
                   zIndex: 100000,
                 }}
                 className="floating-context-menu studio-bottom-dock w-52 p-1.5 rounded-[9px] bg-[var(--bg-primary)] border border-[var(--border-default)] shadow-2xl text-xs font-sans"
