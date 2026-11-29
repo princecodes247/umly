@@ -15,6 +15,9 @@ interface CanvasContextMenuProps {
 
 const MENU_WIDTH = 252
 
+export const CONTEXT_MENU_PANEL_CLASS =
+  'floating-context-menu w-[252px] py-1.5 rounded-[12px] bg-[var(--bg-primary)] border border-[var(--border-subtle)] shadow-[0_10px_36px_rgba(15,23,42,0.14)] dark:shadow-[0_12px_38px_rgba(0,0,0,0.45)] text-[13px] font-sans select-none overflow-y-auto overflow-x-hidden'
+
 export function CanvasContextMenu({
   x,
   y,
@@ -66,7 +69,7 @@ export function CanvasContextMenu({
         maxWidth: `calc(100vw - ${DEFAULT_VIEWPORT_MARGIN * 2}px)`,
         zIndex: 100000,
       }}
-      className="floating-context-menu w-[252px] py-1.5 rounded-[12px] bg-[var(--bg-primary)] border border-[var(--border-subtle)] shadow-[0_10px_36px_rgba(15,23,42,0.14)] dark:shadow-[0_12px_38px_rgba(0,0,0,0.45)] text-[13px] font-sans select-none overflow-y-auto overflow-x-hidden"
+      className={CONTEXT_MENU_PANEL_CLASS}
     >
       {children}
     </motion.div>

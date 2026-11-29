@@ -10,7 +10,8 @@ import {
   FileCode,
   FileCode2,
   Image as ImageIcon,
-  ArrowLeft,
+  MoreVertical,
+  LayoutGrid,
   Copy,
   FileText,
   BookOpen,
@@ -24,6 +25,11 @@ import type { DiagramSnapshot } from '../../lib/diagramStorage'
 import ThemeToggle from '../ThemeToggle'
 import { UmlCheatsheetModal } from '../game/UmlCheatsheetModal'
 import { NewDiagramModal } from './NewDiagramModal'
+import {
+  CONTEXT_MENU_PANEL_CLASS,
+  ContextMenuItem,
+  ContextMenuDivider,
+} from './CanvasContextMenu'
 
 interface StudioToolbarProps {
   title: string
@@ -124,104 +130,35 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   return (
     <>
       <header className="h-14 px-4 bg-[var(--bg-primary)] border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 shrink-0 select-none z-50 relative">
-        {/* Left: Back Arrow + Global Nav, Editable Title, Saved Indicator */}
+        {/* Left: Miro-style Logo + Diagram Title + Main Menu (⋮) + Saved Indicator */}
         <div className="flex items-center gap-2 min-w-0">
-          {/* Global Nav behind Back Arrow */}
-          <div ref={navMenuRef} className="relative flex items-center rounded-full bg-[var(--bg-secondary)] border border-[var(--border-subtle)] p-0.5">
-            <Link
-              to="/workspace"
-              className="p-1.5 rounded-full text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)] transition-colors flex items-center justify-center shrink-0"
-              title="Back to Workspace"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-            </Link>
+          <Link
+            to="/workspace"
+            className="text-[18px] font-extrabold tracking-[-0.03em] text-[var(--text-primary)] hover:opacity-75 transition-opacity pl-1 pr-1.5 shrink-0"
+            title="Back to Workspace"
+          >
+            umly
+          </Link>
 
-            <button
-              type="button"
-              onClick={() => setShowNavMenu((prev) => !prev)}
-              className="p-1 rounded-full text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)] transition-colors shrink-0 cursor-pointer"
-              title="Open global navigation (Workspace, Puzzles, Theme)"
-            >
-              <ChevronDown
-                className={`w-3 h-3 transition-transform ${showNavMenu ? 'rotate-180' : ''}`}
-              />
-            </button>
-
-            {showNavMenu && (
-              <div className="absolute left-0 top-full mt-2 w-56 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-default)] shadow-xl py-1.5 z-50 text-xs">
-                <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] font-mono border-b border-[var(--border-subtle)]">
-                  UMLy Navigation
-                </div>
-                <Link
-                  to="/workspace"
-                  onClick={() => setShowNavMenu(false)}
-                  className="flex items-center gap-2.5 px-3 py-2 text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
-                >
-                  <span className="text-sm">📐</span>
-                  <div className="flex flex-col">
-                    <span className="font-medium">Workspace</span>
-                    <span className="text-[10px] text-[var(--text-tertiary)]">
-                      Drafts &amp; overview
-                    </span>
-                  </div>
-                </Link>
-                <Link
-                  to="/puzzles"
-                  onClick={() => setShowNavMenu(false)}
-                  className="flex items-center gap-2.5 px-3 py-2 text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
-                >
-                  <Puzzle className="w-3.5 h-3.5 text-[var(--primary-btn)]" />
-                  <div className="flex flex-col">
-                    <span className="font-medium">UML Puzzles</span>
-                    <span className="text-[10px] text-[var(--text-tertiary)]">
-                      Interactive practice levels
-                    </span>
-                  </div>
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowNavMenu(false)
-                    setShowNewModal(true)
-                  }}
-                  className="w-full text-left px-3 py-2 text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer flex items-center gap-2.5"
-                >
-                  <Plus className="w-3.5 h-3.5 text-[var(--primary-btn)]" />
-                  <div className="flex flex-col">
-                    <span className="font-medium">New Project...</span>
-                    <span className="text-[10px] text-[var(--text-tertiary)]">
-                      Create draft, templates, or open file
-                    </span>
-                  </div>
-                </button>
-                <div className="my-1 border-t border-[var(--border-subtle)]" />
-                <div className="px-3 py-2 flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                  <span className="font-medium">Appearance</span>
-                  <ThemeToggle />
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="h-4 w-px bg-[var(--border-subtle)] mx-0.5 shrink-0" />
-
-          {/* Editable Title */}
+          {/* Editable Title with Diagram Icon */}
           {isEditingTitle ? (
-            <input
-              type="text"
-              value={titleInput}
-              onChange={(e) => setTitleInput(e.target.value)}
-              onBlur={handleFinishTitle}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleFinishTitle()
-                if (e.key === 'Escape') {
-                  setTitleInput(title)
-                  setIsEditingTitle(false)
-                }
-              }}
-              autoFocus
-              className="px-2.5 py-1 text-xs sm:text-sm font-semibold rounded-lg border border-[var(--primary-btn)] bg-[var(--bg-secondary)] text-[var(--text-primary)] focus:outline-none w-44 sm:w-64"
-            />
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={titleInput}
+                onChange={(e) => setTitleInput(e.target.value)}
+                onBlur={handleFinishTitle}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleFinishTitle()
+                  if (e.key === 'Escape') {
+                    setTitleInput(title)
+                    setIsEditingTitle(false)
+                  }
+                }}
+                autoFocus
+                className="px-2 py-1 text-xs sm:text-sm font-medium rounded-lg border border-[var(--primary-btn)] bg-[var(--bg-secondary)] text-[var(--text-primary)] focus:outline-none w-44 sm:w-64"
+              />
+            </div>
           ) : (
             <button
               type="button"
@@ -230,11 +167,59 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                 setIsEditingTitle(true)
               }}
               title="Click to rename diagram"
-              className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--hover-bg)] px-2 sm:px-2.5 py-1 rounded-lg transition-colors truncate max-w-[140px] sm:max-w-xs md:max-w-sm text-left cursor-pointer"
+              className="flex items-center gap-1.5 text-xs sm:text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--hover-bg)] px-2 py-1 rounded-lg transition-colors truncate max-w-[160px] sm:max-w-xs md:max-w-sm text-left cursor-pointer"
             >
-              {title}
+              <span className="truncate">{title}</span>
             </button>
           )}
+
+          {/* Main Menu (⋮) */}
+          <div ref={navMenuRef} className="relative flex items-center shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowNavMenu((prev) => !prev)}
+              className={`p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer ${showNavMenu ? 'bg-[var(--hover-bg)] text-[var(--text-primary)]' : ''
+                }`}
+              title="Main menu"
+            >
+              <MoreVertical className="w-4 h-4" />
+            </button>
+
+            {showNavMenu && (
+              <div
+                className={`absolute left-0 top-full mt-2 z-50 ${CONTEXT_MENU_PANEL_CLASS}`}
+              >
+                <ContextMenuItem
+                  label="Workspace"
+                  onClick={() => {
+                    setShowNavMenu(false)
+                    navigate({ to: '/workspace' })
+                  }}
+                />
+                <ContextMenuItem
+                  label="UML Puzzles"
+
+                  onClick={() => {
+                    setShowNavMenu(false)
+                    navigate({ to: '/puzzles' })
+                  }}
+                />
+                <ContextMenuItem
+                  label="New project..."
+
+                  onClick={() => {
+                    setShowNavMenu(false)
+                    setShowNewModal(true)
+                  }}
+                />
+                <ContextMenuDivider />
+                <div className="pl-9 pr-4 py-[6px] flex items-center justify-between text-[13px] text-[var(--text-primary)]">
+                  <span>Appearance</span>
+                  <ThemeToggle />
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Saved Indicator */}
           <span
