@@ -35,8 +35,6 @@ import {
   CircleDot,
   User,
   StickyNote,
-  ArrowLeftRight,
-  Trash2,
   Check,
   Table2,
   Boxes,
@@ -66,6 +64,11 @@ import { StudioInspector } from './StudioInspector'
 import { CommandPalette } from './CommandPalette'
 import { ShortcutsModal } from './ShortcutsModal'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
+import {
+  CanvasContextMenu,
+  ContextMenuItem,
+  ContextMenuDivider,
+} from './CanvasContextMenu'
 import { DIAGRAM_TEMPLATES } from '../../data/templates'
 import {
   exportDiagramAsPng,
@@ -140,6 +143,19 @@ interface EdgeContextMenuState {
   clientY: number
 }
 
+interface NodeContextMenuState {
+  nodeId: string
+  clientX: number
+  clientY: number
+}
+
+interface PaneContextMenuState {
+  clientX: number
+  clientY: number
+  flowX: number
+  flowY: number
+}
+
 const MULTI_SELECTION_KEY_CODES = ['Meta', 'Control', 'Shift']
 
 export interface StudioCanvasPuzzleProps {
@@ -207,6 +223,13 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
     useState<DropCreateMenuState | null>(null)
   const [edgeContextMenu, setEdgeContextMenu] =
     useState<EdgeContextMenuState | null>(null)
+  const [nodeContextMenu, setNodeContextMenu] =
+    useState<NodeContextMenuState | null>(null)
+  const [paneContextMenu, setPaneContextMenu] =
+    useState<PaneContextMenuState | null>(null)
+  const [showGrid, setShowGrid] = useState(true)
+  const [snapToGrid, setSnapToGrid] = useState(false)
+  const [snapObjects, setSnapObjects] = useState(true)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
   // Version history snapshots
@@ -482,17 +505,25 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
 
   // Close floating menus on outside pointerdown
   useEffect(() => {
-    if (!dropCreateMenu && !edgeContextMenu) return
+    if (
+      !dropCreateMenu &&
+      !edgeContextMenu &&
+      !nodeContextMenu &&
+      !paneContextMenu
+    )
+      return
     const handlePointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null
       if (target?.closest('.floating-context-menu')) return
       setDropCreateMenu(null)
       setEdgeContextMenu(null)
+      setNodeContextMenu(null)
+      setPaneContextMenu(null)
     }
     window.addEventListener('pointerdown', handlePointerDown, true)
     return () =>
       window.removeEventListener('pointerdown', handlePointerDown, true)
-  }, [dropCreateMenu, edgeContextMenu])
+  }, [dropCreateMenu, edgeContextMenu, nodeContextMenu, paneContextMenu])
 
   // System Boundary Contained Children Drag Logic
   const draggingBoundaryChildrenRef = useRef<{
@@ -596,8 +627,8 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
         setAlignmentGuides({ vertical: null, horizontal: null })
       }
 
-      // Snapping is ON by default; holding Shift disables snapping
-      if (posChanges.length > 0 && !shiftKeyPressedRef.current) {
+      // Snapping is ON by default; holding Shift or toggling Snap objects disables snapping
+      if (posChanges.length > 0 && snapObjects && !shiftKeyPressedRef.current) {
         const primaryChange = posChanges[0]
         const draggedNode = nodes.find((n) => n.id === primaryChange.id)
 
@@ -1539,6 +1570,9 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
   const onEdgeContextMenu = useCallback(
     (event: React.MouseEvent, edge: Edge) => {
       event.preventDefault()
+      setDropCreateMenu(null)
+      setNodeContextMenu(null)
+      setPaneContextMenu(null)
       setEdgeContextMenu({
         edgeId: edge.id,
         clientX: event.clientX,
@@ -1546,6 +1580,49 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
       })
     },
     []
+  )
+
+  // Right-click on node opens element context menu
+  const onNodeContextMenu = useCallback(
+    (event: React.MouseEvent, node: Node) => {
+      event.preventDefault()
+      setDropCreateMenu(null)
+      setEdgeContextMenu(null)
+      setPaneContextMenu(null)
+      setNodes((nds) =>
+        nds.map((n) =>
+          n.id === node.id ? { ...n, selected: true } : { ...n, selected: false }
+        )
+      )
+      setEdges((eds) => eds.map((e) => ({ ...e, selected: false })))
+      setNodeContextMenu({
+        nodeId: node.id,
+        clientX: event.clientX,
+        clientY: event.clientY,
+      })
+    },
+    [setNodes, setEdges]
+  )
+
+  // Right-click on empty canvas opens canvas context menu
+  const onPaneContextMenu = useCallback(
+    (event: MouseEvent | React.MouseEvent) => {
+      event.preventDefault()
+      setDropCreateMenu(null)
+      setEdgeContextMenu(null)
+      setNodeContextMenu(null)
+      const flowPos = reactFlowInstance.screenToFlowPosition({
+        x: event.clientX,
+        y: event.clientY,
+      })
+      setPaneContextMenu({
+        clientX: event.clientX,
+        clientY: event.clientY,
+        flowX: flowPos.x,
+        flowY: flowPos.y,
+      })
+    },
+    [reactFlowInstance]
   )
 
   // Selection change
@@ -2549,10 +2626,24 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
         return
       }
 
+      // G -> toggle grid visibility
+      if (
+        !(e.metaKey || e.ctrlKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === 'g'
+      ) {
+        e.preventDefault()
+        setShowGrid((v) => !v)
+        return
+      }
+
       // Escape -> close menus, deselect
       if (e.key === 'Escape') {
         setDropCreateMenu(null)
         setEdgeContextMenu(null)
+        setNodeContextMenu(null)
+        setPaneContextMenu(null)
         setNodes((nds) => nds.map((n) => ({ ...n, selected: false })))
         setEdges((eds) => eds.map((e) => ({ ...e, selected: false })))
       }
@@ -2580,6 +2671,8 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
   const onPaneClick = useCallback(() => {
     setDropCreateMenu(null)
     setEdgeContextMenu(null)
+    setNodeContextMenu(null)
+    setPaneContextMenu(null)
   }, [])
 
   // Double-click empty canvas -> immediately create a Use Case in inline edit mode (Item 3)
@@ -3185,28 +3278,11 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
                   'association'
 
                 return (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.1 }}
-                    style={{
-                      position: 'fixed',
-                      left: Math.min(
-                        edgeContextMenu.clientX,
-                        window.innerWidth - 200
-                      ),
-                      top: Math.min(
-                        edgeContextMenu.clientY,
-                        window.innerHeight - 220
-                      ),
-                      zIndex: 100000,
-                    }}
-                    className="floating-context-menu studio-bottom-dock w-48 p-1.5 rounded-[9px] bg-[var(--bg-primary)] border border-[var(--border-default)] shadow-2xl text-xs font-sans"
+                  <CanvasContextMenu
+                    x={edgeContextMenu.clientX}
+                    y={edgeContextMenu.clientY}
+                    estimatedHeight={230}
                   >
-                    <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] font-mono">
-                      Relationship Type
-                    </div>
                     {(
                       [
                         { id: 'association', label: 'Association' },
@@ -3219,53 +3295,256 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
                         (r) => allowed.length === 0 || allowed.includes(r.id)
                       )
                       .map((r) => (
-                        <button
+                        <ContextMenuItem
                           key={r.id}
-                          type="button"
+                          label={r.label}
+                          checked={currentRel === r.id}
                           onClick={() => {
                             handleUpdateEdgeData(targetEdge.id, {
                               relationshipType: r.id,
                             })
                             setEdgeContextMenu(null)
                           }}
-                          className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-[6px] transition-colors cursor-pointer ${currentRel === r.id
-                            ? 'bg-[var(--selection-bg)] text-[var(--primary-btn)] font-semibold'
-                            : 'hover:bg-[var(--hover-bg)] text-[var(--text-primary)]'
-                            }`}
-                        >
-                          <span>{r.label}</span>
-                          {currentRel === r.id && (
-                            <Check className="w-3.5 h-3.5" />
-                          )}
-                        </button>
+                        />
                       ))}
 
-                    <div className="h-px bg-[var(--border-subtle)] my-1" />
-                    <button
-                      type="button"
+                    <ContextMenuDivider />
+                    <ContextMenuItem
+                      label="Flip direction"
                       onClick={() => {
                         handleFlipEdge(targetEdge.id)
                         setEdgeContextMenu(null)
                       }}
-                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--hover-bg)] text-[var(--text-primary)] transition-colors cursor-pointer"
-                    >
-                      <ArrowLeftRight className="w-3.5 h-3.5 text-[var(--text-secondary)]" />
-                      <span>Flip Direction</span>
-                    </button>
-                    <button
-                      type="button"
+                    />
+                    <ContextMenuItem
+                      label="Delete connection"
+                      shortcut="⌫"
+                      danger
                       onClick={() => {
                         handleDeleteEdge(targetEdge.id)
                         setEdgeContextMenu(null)
                       }}
-                      className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[6px] hover:bg-[var(--notion-red-bg)] text-[var(--notion-red-text)] transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Delete Connection</span>
-                    </button>
-                  </motion.div>
+                    />
+                  </CanvasContextMenu>
                 )
               })()}
+
+            {nodeContextMenu &&
+              (() => {
+                const targetNode = nodes.find(
+                  (n) => n.id === nodeContextMenu.nodeId
+                )
+                if (!targetNode) return null
+
+                return (
+                  <CanvasContextMenu
+                    x={nodeContextMenu.clientX}
+                    y={nodeContextMenu.clientY}
+                    estimatedHeight={210}
+                  >
+                    <ContextMenuItem
+                      label="Copy"
+                      shortcut="⌘ + C"
+                      onClick={() => {
+                        handleCopy()
+                        setNodeContextMenu(null)
+                      }}
+                    />
+                    <ContextMenuItem
+                      label="Duplicate"
+                      shortcut="⌘ + D"
+                      onClick={() => {
+                        handleDuplicateNode(targetNode.id)
+                        setNodeContextMenu(null)
+                      }}
+                    />
+                    <ContextMenuDivider />
+                    <ContextMenuItem
+                      label="Auto-tidy layout"
+                      onClick={() => {
+                        handleTidyLayout()
+                        setNodeContextMenu(null)
+                      }}
+                    />
+                    <ContextMenuItem
+                      label="Fit view"
+                      onClick={() => {
+                        reactFlowInstance?.fitView({
+                          padding: 0.2,
+                          duration: 300,
+                        })
+                        setNodeContextMenu(null)
+                      }}
+                    />
+                    <ContextMenuDivider />
+                    <ContextMenuItem
+                      label="Delete element"
+                      shortcut="⌫"
+                      danger
+                      onClick={() => {
+                        pushSnapshot()
+                        const removedIds = expandIdsWithBoundaryChildren(
+                          new Set([targetNode.id]),
+                          nodes
+                        )
+                        setNodes((nds) => nds.filter((n) => !removedIds.has(n.id)))
+                        setEdges((eds) =>
+                          eds.filter(
+                            (e) =>
+                              !removedIds.has(e.source) &&
+                              !removedIds.has(e.target)
+                          )
+                        )
+                        setNodeContextMenu(null)
+                      }}
+                    />
+                  </CanvasContextMenu>
+                )
+              })()}
+
+            {paneContextMenu && (() => {
+              const addOptions: Array<{
+                type: Parameters<typeof handleAddNode>[0]
+                label: string
+              }> =
+                diagramType === 'er'
+                  ? [
+                      { type: 'erEntity', label: 'Add entity' },
+                      { type: 'note', label: 'Add note' },
+                    ]
+                  : diagramType === 'class'
+                    ? [
+                        { type: 'umlClass', label: 'Add class' },
+                        { type: 'note', label: 'Add note' },
+                      ]
+                    : diagramType === 'dfd'
+                      ? [
+                          { type: 'dfdProcess', label: 'Add process' },
+                          { type: 'dfdDataStore', label: 'Add data store' },
+                          { type: 'dfdExternalEntity', label: 'Add external entity' },
+                          { type: 'note', label: 'Add note' },
+                        ]
+                      : [
+                          { type: 'useCase', label: 'Add use case' },
+                          { type: 'actor', label: 'Add actor' },
+                          { type: 'boundary', label: 'Add system boundary' },
+                          { type: 'note', label: 'Add note' },
+                        ]
+
+              const hasClipboard = Boolean(clipboardRef.current?.nodes.length)
+
+              return (
+                <CanvasContextMenu
+                  x={paneContextMenu.clientX}
+                  y={paneContextMenu.clientY}
+                  estimatedHeight={390}
+                >
+                  <ContextMenuItem
+                    label="Paste"
+                    shortcut="⌘ + V"
+                    disabled={!hasClipboard}
+                    onClick={() => {
+                      handlePaste()
+                      setPaneContextMenu(null)
+                    }}
+                  />
+                  <ContextMenuItem
+                    label="Select all"
+                    shortcut="⌘ + A"
+                    onClick={() => {
+                      setNodes((nds) => nds.map((n) => ({ ...n, selected: true })))
+                      setEdges((eds) => eds.map((e) => ({ ...e, selected: true })))
+                      setPaneContextMenu(null)
+                    }}
+                  />
+
+                  <ContextMenuDivider />
+
+                  {addOptions.map((opt) => (
+                    <ContextMenuItem
+                      key={opt.type}
+                      label={opt.label}
+                      onClick={() => {
+                        handleAddNode(opt.type, {
+                          position: {
+                            x: paneContextMenu.flowX,
+                            y: paneContextMenu.flowY,
+                          },
+                        })
+                        setPaneContextMenu(null)
+                      }}
+                    />
+                  ))}
+
+                  <ContextMenuDivider />
+
+                  <ContextMenuItem
+                    label="Auto-tidy layout"
+                    onClick={() => {
+                      handleTidyLayout()
+                      setPaneContextMenu(null)
+                    }}
+                  />
+                  <ContextMenuItem
+                    label="Fit view"
+                    onClick={() => {
+                      reactFlowInstance?.fitView({ padding: 0.2, duration: 300 })
+                      setPaneContextMenu(null)
+                    }}
+                  />
+                  {(canUndo || canRedo) && (
+                    <>
+                      <ContextMenuItem
+                        label="Undo"
+                        shortcut="⌘ + Z"
+                        disabled={!canUndo}
+                        onClick={() => {
+                          handleUndo()
+                          setPaneContextMenu(null)
+                        }}
+                      />
+                      <ContextMenuItem
+                        label="Redo"
+                        shortcut="⌘ + ⇧ + Z"
+                        disabled={!canRedo}
+                        onClick={() => {
+                          handleRedo()
+                          setPaneContextMenu(null)
+                        }}
+                      />
+                    </>
+                  )}
+
+                  <ContextMenuDivider />
+
+                  <ContextMenuItem
+                    label="Show grid"
+                    shortcut="G"
+                    checked={showGrid}
+                    onClick={() => {
+                      setShowGrid((v) => !v)
+                      setPaneContextMenu(null)
+                    }}
+                  />
+                  <ContextMenuItem
+                    label="Snap to grid"
+                    checked={snapToGrid}
+                    onClick={() => {
+                      setSnapToGrid((v) => !v)
+                      setPaneContextMenu(null)
+                    }}
+                  />
+                  <ContextMenuItem
+                    label="Snap objects"
+                    checked={snapObjects}
+                    onClick={() => {
+                      setSnapObjects((v) => !v)
+                      setPaneContextMenu(null)
+                    }}
+                  />
+                </CanvasContextMenu>
+              )
+            })()}
           </AnimatePresence>
 
           <UmlMarkers />
@@ -3296,6 +3575,8 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
             onConnectEnd={onConnectEnd}
             onReconnect={onReconnect}
             onPaneClick={onPaneClick}
+            onPaneContextMenu={onPaneContextMenu}
+            onNodeContextMenu={onNodeContextMenu}
             onEdgeContextMenu={onEdgeContextMenu}
             edgesReconnectable
             connectionLineType={
@@ -3318,6 +3599,8 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
             multiSelectionKeyCode={MULTI_SELECTION_KEY_CODES}
             selectionKeyCode="Shift"
             panActivationKeyCode="Space"
+            snapToGrid={snapToGrid}
+            snapGrid={[20, 20]}
             zoomOnDoubleClick={false}
             fitView
             fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
@@ -3396,13 +3679,15 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
               </ViewportPortal>
             )}
 
-            <Background
-              variant={BackgroundVariant.Dots}
-              gap={20}
-              size={1}
-              color="currentColor"
-              className="text-[var(--text-tertiary)] opacity-45"
-            />
+            {showGrid && (
+              <Background
+                variant={BackgroundVariant.Dots}
+                gap={20}
+                size={1}
+                color="currentColor"
+                className="text-[var(--text-tertiary)] opacity-45"
+              />
+            )}
             <Controls
               showInteractive={false}
               className="!mb-14 sm:!mb-0 !bg-[var(--bg-primary)] !border-[var(--border-default)] !rounded-xl !shadow-xs overflow-hidden"

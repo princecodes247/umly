@@ -61,6 +61,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body
+        onContextMenu={(e) => e.preventDefault()}
         className={`font-sans antialiased text-[var(--text-primary)] bg-[var(--bg-primary)] [overflow-wrap:anywhere] selection:bg-[var(--selection-bg)] flex flex-col ${
           isFullViewportPage ? 'h-screen overflow-hidden' : 'min-h-screen'
         }`}
