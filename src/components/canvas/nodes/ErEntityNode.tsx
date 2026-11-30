@@ -400,9 +400,10 @@ export const ErEntityNode = memo(({ id, data, selected }: NodeProps) => {
             type="button"
             title="Add attribute"
             onClick={handleAddAttribute}
-            className="p-1.5 rounded-[3px] hover:bg-[var(--hover-bg)] text-[var(--text-secondary)] hover:text-[var(--primary-btn)] transition-colors cursor-pointer"
+            className="px-1.5 py-1 rounded-[3px] hover:bg-[var(--hover-bg)] text-[10px] font-mono text-[var(--text-secondary)] hover:text-[var(--primary-btn)] transition-colors cursor-pointer flex items-center gap-0.5"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3 h-3" />
+            <span>Attr</span>
           </button>
           <button
             type="button"
@@ -675,26 +676,6 @@ export const ErEntityNode = memo(({ id, data, selected }: NodeProps) => {
               })
             )}
           </div>
-
-          {/* Floating Add Attribute bar below node when selected */}
-          {selected && !isLocked && (
-            <NodeToolbar
-              isVisible={selected && !isLocked && !isMinimized}
-              position={Position.Bottom}
-              offset={10}
-              className="nodrag nopan flex items-center bg-[var(--bg-primary)] border border-[var(--border-default)] rounded-[5px] shadow-md overflow-hidden z-[99999]"
-            >
-              <button
-                type="button"
-                onClick={handleAddAttribute}
-                onPointerDown={(e) => e.stopPropagation()}
-                className="flex items-center justify-center gap-1 px-3 py-1 text-[10px] font-medium text-[var(--text-secondary)] hover:text-[var(--primary-btn)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-                <span>Add attribute</span>
-              </button>
-            </NodeToolbar>
-          )}
         </>
       )}
 
