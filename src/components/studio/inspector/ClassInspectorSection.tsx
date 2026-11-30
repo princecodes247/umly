@@ -14,6 +14,12 @@ import {
   ContextMenuItem,
   ContextMenuDivider,
 } from '../CanvasContextMenu'
+import {
+  parseClassAttributesText,
+  parseClassMethodsText,
+  shouldInterceptClassMemberPaste,
+  mergePastedClassMembers,
+} from '../../../lib/classMemberParser'
 
 type ClassRowContextMenu =
   | { kind: 'attr'; id: string; x: number; y: number }
@@ -164,7 +170,7 @@ export const ClassInspectorSection: React.FC<ClassInspectorSectionProps> = ({
           </button>
         </div>
         <div className="space-y-1 max-h-44 overflow-y-auto pr-0.5">
-          {attrs.map((attr) => (
+          {attrs.map((attr, idx) => (
             <div
               key={attr.id}
               onContextMenu={(e) => {
@@ -208,6 +214,22 @@ export const ClassInspectorSection: React.FC<ClassInspectorSectionProps> = ({
                     )
                   )
                 }
+                onPaste={(e) => {
+                  const text = e.clipboardData.getData('text')
+                  if (!shouldInterceptClassMemberPaste(text)) return
+                  const parsed = parseClassAttributesText(text)
+                  if (parsed.length === 0) return
+                  e.preventDefault()
+                  updateAttrs(
+                    mergePastedClassMembers(
+                      attrs,
+                      idx,
+                      parsed,
+                      (a) =>
+                        !a.name.trim() || /^field\d*$/i.test(a.name.trim())
+                    )
+                  )
+                }}
                 placeholder="name"
                 className="min-w-0 flex-1 bg-transparent text-[11px] font-mono text-[var(--text-primary)] outline-none"
               />
@@ -263,7 +285,7 @@ export const ClassInspectorSection: React.FC<ClassInspectorSectionProps> = ({
           </button>
         </div>
         <div className="space-y-1 max-h-44 overflow-y-auto pr-0.5">
-          {methods.map((meth) => (
+          {methods.map((meth, idx) => (
             <div
               key={meth.id}
               onContextMenu={(e) => {
@@ -307,6 +329,22 @@ export const ClassInspectorSection: React.FC<ClassInspectorSectionProps> = ({
                     )
                   )
                 }
+                onPaste={(e) => {
+                  const text = e.clipboardData.getData('text')
+                  if (!shouldInterceptClassMemberPaste(text)) return
+                  const parsed = parseClassMethodsText(text)
+                  if (parsed.length === 0) return
+                  e.preventDefault()
+                  updateMethods(
+                    mergePastedClassMembers(
+                      methods,
+                      idx,
+                      parsed,
+                      (m) =>
+                        !m.name.trim() || /^method\d*$/i.test(m.name.trim())
+                    )
+                  )
+                }}
                 placeholder="method"
                 className="min-w-0 flex-1 bg-transparent text-[11px] font-mono text-[var(--text-primary)] outline-none"
               />

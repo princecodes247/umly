@@ -26,6 +26,12 @@ import type {
 } from '../../../types/game'
 import { useAutoFocusEdit } from './useAutoFocusEdit'
 import { NODE_ACCENT_STYLES } from './constants'
+import {
+  parseClassAttributesText,
+  parseClassMethodsText,
+  shouldInterceptClassMemberPaste,
+  mergePastedClassMembers,
+} from '../../../lib/classMemberParser'
 
 const VISIBILITY_CYCLE: ClassVisibility[] = ['+', '-', '#', '~']
 
@@ -495,6 +501,27 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
                             value: e.target.value,
                           })
                         }
+                        onPaste={(e) => {
+                          const text = e.clipboardData.getData('text')
+                          if (!shouldInterceptClassMemberPaste(text)) return
+                          const parsed = parseClassAttributesText(text)
+                          if (parsed.length === 0) return
+                          e.preventDefault()
+                          const idx = classAttributes.findIndex(
+                            (a) => a.id === attr.id
+                          )
+                          updateNodeData(id, {
+                            classAttributes: mergePastedClassMembers(
+                              classAttributes,
+                              idx,
+                              parsed,
+                              (a) =>
+                                !a.name.trim() ||
+                                /^field\d*$/i.test(a.name.trim())
+                            ),
+                          })
+                          setEditingMember(null)
+                        }}
                         onBlur={commitMemberRename}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') {
@@ -608,6 +635,27 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
                               value: e.target.value,
                             })
                           }
+                          onPaste={(e) => {
+                            const text = e.clipboardData.getData('text')
+                            if (!shouldInterceptClassMemberPaste(text)) return
+                            const parsed = parseClassMethodsText(text)
+                            if (parsed.length === 0) return
+                            e.preventDefault()
+                            const idx = classMethods.findIndex(
+                              (m) => m.id === method.id
+                            )
+                            updateNodeData(id, {
+                              classMethods: mergePastedClassMembers(
+                                classMethods,
+                                idx,
+                                parsed,
+                                (m) =>
+                                  !m.name.trim() ||
+                                  /^method\d*$/i.test(m.name.trim())
+                              ),
+                            })
+                            setEditingMember(null)
+                          }}
                           onBlur={commitMemberRename}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') {
