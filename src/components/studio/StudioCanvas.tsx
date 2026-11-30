@@ -2707,7 +2707,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
     setPaneContextMenu(null)
   }, [])
 
-  // Double-click empty canvas -> immediately create a Use Case in inline edit mode (Item 3)
+  // Double-click empty canvas -> immediately create the diagram's primary element in inline edit mode
   const onCanvasDoubleClick = useCallback(
     (event: React.MouseEvent) => {
       const target = event.target as HTMLElement | null
@@ -2726,12 +2726,23 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
         x: event.clientX,
         y: event.clientY,
       })
-      handleAddNode('useCase', {
-        position: { x: flowPos.x - 72, y: flowPos.y - 32 },
+
+      const defaultType: Parameters<typeof handleAddNode>[0] =
+        diagramType === 'er'
+          ? 'erEntity'
+          : diagramType === 'class'
+            ? 'umlClass'
+            : diagramType === 'dfd'
+              ? 'dfdProcess'
+              : 'useCase'
+
+      const box = getDefaultNodeBox(defaultType)
+      handleAddNode(defaultType, {
+        position: { x: flowPos.x - box.w / 2, y: flowPos.y - box.h / 2 },
         autoFocusEdit: true,
       })
     },
-    [reactFlowInstance, handleAddNode]
+    [reactFlowInstance, handleAddNode, diagramType]
   )
 
   // Drag-from-palette onto canvas (Item 3)
