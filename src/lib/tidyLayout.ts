@@ -1,3 +1,4 @@
+import dagre from '@dagrejs/dagre'
 import { Position, type Node, type Edge } from '@xyflow/react'
 import type { UmlNodeData, UmlEdgeData, ErAttribute } from '../types/game'
 import {
@@ -6,7 +7,7 @@ import {
   toTargetHandleId,
 } from './floatingEdges'
 
-function computeErEntitySize(node: Node): { w: number; h: number } {
+function computeStructuredNodeSize(node: Node): { w: number; h: number } {
   const d = (node.data || {}) as Partial<UmlNodeData>
   const label = String(d.label || 'Entity')
   if (d.isMinimized) {
@@ -40,32 +41,37 @@ function computeErEntitySize(node: Node): { w: number; h: number } {
     const h = Math.ceil(Math.max(110, 44 + stereoExtra + attrH + methodH) / 10) * 10
     return { w, h }
   }
-  const attrs: ErAttribute[] = Array.isArray(d.attributes) ? d.attributes : []
-  const weakExtra = d.isWeakEntity ? 44 : 0
-  const titleW = label.length * 7.5 + 64 + weakExtra
+  if (node.type === 'erEntity') {
+    const attrs: ErAttribute[] = Array.isArray(d.attributes) ? d.attributes : []
+    const weakExtra = d.isWeakEntity ? 44 : 0
+    const titleW = label.length * 7.5 + 64 + weakExtra
 
-  let maxAttrW = 0
-  for (const attr of attrs) {
-    const keyBadgeW = attr.isPrimaryKey ? 38 : attr.isForeignKey ? 28 : 16
-    const uqBadgeW = attr.isUnique && !attr.isPrimaryKey ? 26 : 0
-    const rowW =
-      (attr.name?.length || 0) * 6.8 +
-      (attr.dataType?.length || 0) * 6.4 +
-      keyBadgeW +
-      uqBadgeW +
-      36
-    if (rowW > maxAttrW) maxAttrW = rowW
+    let maxAttrW = 0
+    for (const attr of attrs) {
+      const keyBadgeW = attr.isPrimaryKey ? 38 : attr.isForeignKey ? 28 : 16
+      const uqBadgeW = attr.isUnique && !attr.isPrimaryKey ? 26 : 0
+      const rowW =
+        (attr.name?.length || 0) * 6.8 +
+        (attr.dataType?.length || 0) * 6.4 +
+        keyBadgeW +
+        uqBadgeW +
+        36
+      if (rowW > maxAttrW) maxAttrW = rowW
+    }
+
+    const w =
+      Math.ceil(Math.max(210, Math.min(340, Math.max(titleW, maxAttrW))) / 10) *
+      10
+    const h =
+      Math.ceil(
+        Math.max(90, 38 + Math.max(1, attrs.length) * 26 + 6) / 10
+      ) * 10
+
+    return { w, h }
   }
 
-  const w =
-    Math.ceil(Math.max(210, Math.min(340, Math.max(titleW, maxAttrW))) / 10) *
-    10
-  const h =
-    Math.ceil(
-      Math.max(90, 38 + Math.max(1, attrs.length) * 26 + 6) / 10
-    ) * 10
-
-  return { w, h }
+  const box = getNodeBox(node)
+  return { w: box.w, h: box.h }
 }
 
 const ALL_PORTS: Position[] = [
@@ -158,105 +164,261 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
   })
 }
 
+interface BoxRect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+function rectsOverlap(a: BoxRect, b: BoxRect, pad = 20): boolean {
+  return (
+    a.x < b.x + b.w + pad &&
+    a.x + a.w + pad > b.x &&
+    a.y < b.y + b.h + pad &&
+    a.y + a.h + pad > b.y
+  )
+}
+
 /**
- * Deterministic layered auto-layout ("Tidy Up") for UML 2.5 Use Case diagrams
- * and ER diagrams.
+ * Places notes beside the nodes they are connected to when possible, falling back
+ * to a tidy right-hand column without overlapping any placed nodes.
+ */
+function placeNotesNearTargets(
+  notes: Node[],
+  placedBoxes: Map<string, BoxRect>,
+  edges: Edge[],
+  fallbackX: number,
+  fallbackY: number
+): Map<string, { x: number; y: number }> {
+  const notePositions = new Map<string, { x: number; y: number }>()
+  const occupied: BoxRect[] = Array.from(placedBoxes.values())
+  let fallbackOffsetY = 0
+
+  for (const note of notes) {
+    const noteBox = getNodeBox(note)
+    const connectedEdge = edges.find(
+      (e) =>
+        (e.source === note.id && placedBoxes.has(e.target)) ||
+        (e.target === note.id && placedBoxes.has(e.source))
+    )
+    const anchorId = connectedEdge
+      ? connectedEdge.source === note.id
+        ? connectedEdge.target
+        : connectedEdge.source
+      : null
+    const anchor = anchorId ? placedBoxes.get(anchorId) : undefined
+
+    let chosen: BoxRect | null = null
+    if (anchor) {
+      const candidates: BoxRect[] = [
+        { x: anchor.x + anchor.w + 48, y: anchor.y, w: noteBox.w, h: noteBox.h },
+        { x: anchor.x, y: anchor.y + anchor.h + 44, w: noteBox.w, h: noteBox.h },
+        { x: anchor.x - noteBox.w - 48, y: anchor.y, w: noteBox.w, h: noteBox.h },
+        { x: anchor.x, y: anchor.y - noteBox.h - 44, w: noteBox.w, h: noteBox.h },
+      ]
+      chosen =
+        candidates.find((c) => !occupied.some((o) => rectsOverlap(c, o))) ?? null
+    }
+
+    if (!chosen) {
+      let y = fallbackY + fallbackOffsetY
+      while (
+        occupied.some((o) =>
+          rectsOverlap({ x: fallbackX, y, w: noteBox.w, h: noteBox.h }, o)
+        )
+      ) {
+        y += noteBox.h + 32
+      }
+      chosen = { x: fallbackX, y, w: noteBox.w, h: noteBox.h }
+      fallbackOffsetY = y - fallbackY + noteBox.h + 32
+    }
+
+    occupied.push(chosen)
+    notePositions.set(note.id, {
+      x: Math.round(chosen.x),
+      y: Math.round(chosen.y),
+    })
+  }
+
+  return notePositions
+}
+
+/**
+ * Runs a Sugiyama layered layout via `@dagrejs/dagre` for Class, ER, and DFD diagrams.
+ */
+function runDagreDiagramLayout(
+  allNodes: Node[],
+  coreNodes: Node[],
+  edges: Edge[],
+  options: {
+    rankdir: 'TB' | 'LR'
+    nodesep: number
+    ranksep: number
+    flipInheritance: boolean
+  }
+): Node[] {
+  const g = new dagre.graphlib.Graph({ multigraph: true })
+  g.setGraph({
+    rankdir: options.rankdir,
+    nodesep: options.nodesep,
+    ranksep: options.ranksep,
+    edgesep: 36,
+    marginx: 80,
+    marginy: 80,
+  })
+  g.setDefaultEdgeLabel(() => ({}))
+
+  const coreIds = new Set(coreNodes.map((n) => n.id))
+  const sizeMap = new Map<string, { w: number; h: number }>()
+
+  coreNodes.forEach((n) => {
+    const size = computeStructuredNodeSize(n)
+    sizeMap.set(n.id, size)
+    g.setNode(n.id, { width: size.w, height: size.h })
+  })
+
+  edges.forEach((edge, idx) => {
+    if (!coreIds.has(edge.source) || !coreIds.has(edge.target)) return
+    if (edge.source === edge.target) return
+    const rel = (edge.data as Partial<UmlEdgeData> | undefined)?.relationshipType
+    // Flip Child -> Parent inheritance edges so superclasses/interfaces sit above subclasses
+    const shouldFlip =
+      options.flipInheritance &&
+      (rel === 'generalization' || rel === 'realization')
+    const from = shouldFlip ? edge.target : edge.source
+    const to = shouldFlip ? edge.source : edge.target
+    g.setEdge(from, to, {}, edge.id || `e-${idx}`)
+  })
+
+  dagre.layout(g)
+
+  const placedBoxes = new Map<string, BoxRect>()
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+
+  coreNodes.forEach((n) => {
+    const layoutNode = g.node(n.id)
+    const size = sizeMap.get(n.id)!
+    const x = Math.round(layoutNode.x - size.w / 2)
+    const y = Math.round(layoutNode.y - size.h / 2)
+    placedBoxes.set(n.id, { x, y, w: size.w, h: size.h })
+    if (x < minX) minX = x
+    if (y < minY) minY = y
+    if (x + size.w > maxX) maxX = x + size.w
+    if (y + size.h > maxY) maxY = y + size.h
+  })
+
+  if (!Number.isFinite(minX)) {
+    minX = 120
+    minY = 120
+    maxX = 520
+    maxY = 360
+  }
+
+  const boundaries = allNodes.filter((n) => n.type === 'boundary')
+  const notes = allNodes.filter((n) => n.type === 'note')
+
+  const notePositions = placeNotesNearTargets(
+    notes,
+    placedBoxes,
+    edges,
+    Math.round(maxX + 80),
+    Math.round(minY)
+  )
+
+  const boundaryWidth = Math.max(440, maxX - minX + 100)
+  const boundaryHeight = Math.max(320, maxY - minY + 110)
+
+  const boundaryMap = new Map<
+    string,
+    { x: number; y: number; width: number; height: number }
+  >()
+  boundaries.forEach((b, idx) => {
+    boundaryMap.set(b.id, {
+      x: Math.round(minX - 50 + idx * 20),
+      y: Math.round(minY - 60 + idx * 20),
+      width: Math.round(boundaryWidth),
+      height: Math.round(boundaryHeight),
+    })
+  })
+
+  return allNodes.map((n) => {
+    const coreBox = placedBoxes.get(n.id)
+    if (coreBox) {
+      const isStructured = n.type === 'umlClass' || n.type === 'erEntity'
+      return {
+        ...n,
+        position: { x: coreBox.x, y: coreBox.y },
+        data: isStructured
+          ? {
+              ...n.data,
+              width: coreBox.w,
+              ...(n.data?.isMinimized ? {} : { height: coreBox.h }),
+            }
+          : n.data,
+      }
+    }
+
+    const notePos = notePositions.get(n.id)
+    if (notePos) {
+      return { ...n, position: notePos }
+    }
+
+    const bLayout = boundaryMap.get(n.id)
+    if (bLayout) {
+      return {
+        ...n,
+        position: { x: bLayout.x, y: bLayout.y },
+        data: {
+          ...n.data,
+          width: bLayout.width,
+          height: bLayout.height,
+        },
+      }
+    }
+
+    return n
+  })
+}
+
+/**
+ * Diagram-aware auto-layout ("Tidy Up"):
+ * - Class & ER diagrams: Dagre top-to-bottom layered layout (with parent-on-top inheritance)
+ * - DFD diagrams: Dagre left-to-right flow layout
+ * - Use Case diagrams: 3-zone layout (Primary Actors | System Boundary | Secondary Actors)
  */
 export function computeTidyLayout(nodes: Node[], edges: Edge[]): Node[] {
   if (nodes.length === 0) return nodes
 
-  const erEntities = nodes.filter(
+  const classOrErNodes = nodes.filter(
     (n) => n.type === 'erEntity' || n.type === 'umlClass'
   )
-  if (erEntities.length > 0) {
-    const boundaries = nodes.filter((n) => n.type === 'boundary')
-    const notes = nodes.filter((n) => n.type === 'note')
-    const cols = Math.max(1, Math.min(3, Math.ceil(Math.sqrt(erEntities.length))))
-    const hGap = 100
-    const vGap = 90
-    const startX = 120
-    const startY = 120
-
-    const sorted = [...erEntities].sort((a, b) =>
-      Math.abs(a.position.y - b.position.y) < 40
-        ? a.position.x - b.position.x
-        : a.position.y - b.position.y
-    )
-
-    const sized = sorted.map((n) => ({
-      node: n,
-      size: computeErEntitySize(n),
-    }))
-
-    const rows = Math.ceil(sized.length / cols)
-    const colWidths = Array.from({ length: cols }, () => 220)
-    const rowHeights = Array.from({ length: rows }, () => 120)
-
-    sized.forEach(({ size }, idx) => {
-      const col = idx % cols
-      const row = Math.floor(idx / cols)
-      if (size.w > colWidths[col]) colWidths[col] = size.w
-      if (size.h > rowHeights[row]) rowHeights[row] = size.h
+  if (classOrErNodes.length > 0) {
+    const isClass = classOrErNodes.some((n) => n.type === 'umlClass')
+    return runDagreDiagramLayout(nodes, classOrErNodes, edges, {
+      rankdir: 'TB',
+      nodesep: 80,
+      ranksep: 100,
+      flipInheritance: isClass,
     })
+  }
 
-    const colX: number[] = []
-    let accX = startX
-    for (let c = 0; c < cols; c++) {
-      colX.push(accX)
-      accX += colWidths[c] + hGap
-    }
-
-    const rowY: number[] = []
-    let accY = startY
-    for (let r = 0; r < rows; r++) {
-      rowY.push(accY)
-      accY += rowHeights[r] + vGap
-    }
-
-    const positionedEntities = sized.map(({ node, size }, idx) => {
-      const col = idx % cols
-      const row = Math.floor(idx / cols)
-      return {
-        ...node,
-        position: {
-          x: Math.round(colX[col]),
-          y: Math.round(rowY[row]),
-        },
-        data: {
-          ...node.data,
-          width: size.w,
-          ...(node.data?.isMinimized ? {} : { height: size.h }),
-        },
-      }
+  const dfdNodes = nodes.filter(
+    (n) =>
+      n.type === 'dfdProcess' ||
+      n.type === 'dfdDataStore' ||
+      n.type === 'dfdExternalEntity'
+  )
+  if (dfdNodes.length > 0) {
+    return runDagreDiagramLayout(nodes, dfdNodes, edges, {
+      rankdir: 'LR',
+      nodesep: 70,
+      ranksep: 120,
+      flipInheritance: false,
     })
-
-    const totalW = accX - hGap - startX
-    const totalH = accY - vGap - startY
-
-    const positionedBoundaries = boundaries.map((b, idx) => ({
-      ...b,
-      position: { x: startX - 50 + idx * 20, y: startY - 60 + idx * 20 },
-      data: {
-        ...b.data,
-        width: Math.max(440, totalW + 100),
-        height: Math.max(320, totalH + 110),
-      },
-    }))
-
-    const positionedNotes = notes.map((n, idx) => ({
-      ...n,
-      position: {
-        x: Math.round(startX + totalW + 80),
-        y: Math.round(startY + idx * 110),
-      },
-    }))
-
-    const posMap = new Map(
-      [...positionedEntities, ...positionedBoundaries, ...positionedNotes].map(
-        (n) => [n.id, n]
-      )
-    )
-    return nodes.map((n) => posMap.get(n.id) || n)
   }
 
   const boundaries = nodes.filter((n) => n.type === 'boundary')
@@ -343,71 +505,29 @@ export function computeTidyLayout(nodes: Node[], edges: Edge[]): Node[] {
     return res
   }
 
-  // 2 passes of barycenter sorting to untangle crossing edges
-  for (let pass = 0; pass < 2; pass++) {
-    // Sort col0 by connected actors & col1
-    col0.sort((a, b) => {
-      const na = getNeighbors(a.id).filter((id) => tempY.has(id))
-      const nb = getNeighbors(b.id).filter((id) => tempY.has(id))
-      const ba =
-        na.length > 0
-          ? na.reduce((s, id) => s + (tempY.get(id) ?? 0), 0) / na.length
-          : (tempY.get(a.id) ?? 0)
-      const bb =
-        nb.length > 0
-          ? nb.reduce((s, id) => s + (tempY.get(id) ?? 0), 0) / nb.length
-          : (tempY.get(b.id) ?? 0)
-      return ba - bb
-    })
-    col0.forEach((u, i) => tempY.set(u.id, i * 100))
+  // 4 passes of barycenter sorting to untangle crossing edges
+  for (let pass = 0; pass < 4; pass++) {
+    const sortCol = (col: Node[], step: number) => {
+      col.sort((a, b) => {
+        const na = getNeighbors(a.id).filter((id) => tempY.has(id))
+        const nb = getNeighbors(b.id).filter((id) => tempY.has(id))
+        const ba =
+          na.length > 0
+            ? na.reduce((s, id) => s + (tempY.get(id) ?? 0), 0) / na.length
+            : (tempY.get(a.id) ?? 0)
+        const bb =
+          nb.length > 0
+            ? nb.reduce((s, id) => s + (tempY.get(id) ?? 0), 0) / nb.length
+            : (tempY.get(b.id) ?? 0)
+        return ba - bb
+      })
+      col.forEach((item, i) => tempY.set(item.id, i * step))
+    }
 
-    // Sort col1 by connected col0 & rightActors
-    col1.sort((a, b) => {
-      const na = getNeighbors(a.id).filter((id) => tempY.has(id))
-      const nb = getNeighbors(b.id).filter((id) => tempY.has(id))
-      const ba =
-        na.length > 0
-          ? na.reduce((s, id) => s + (tempY.get(id) ?? 0), 0) / na.length
-          : (tempY.get(a.id) ?? 0)
-      const bb =
-        nb.length > 0
-          ? nb.reduce((s, id) => s + (tempY.get(id) ?? 0), 0) / nb.length
-          : (tempY.get(b.id) ?? 0)
-      return ba - bb
-    })
-    col1.forEach((u, i) => tempY.set(u.id, i * 100))
-
-    // Sort primaryActors by connected useCases
-    primaryActors.sort((a, b) => {
-      const na = getNeighbors(a.id).filter((id) => tempY.has(id))
-      const nb = getNeighbors(b.id).filter((id) => tempY.has(id))
-      const ba =
-        na.length > 0
-          ? na.reduce((s, id) => s + (tempY.get(id) ?? 0), 0) / na.length
-          : (tempY.get(a.id) ?? 0)
-      const bb =
-        nb.length > 0
-          ? nb.reduce((s, id) => s + (tempY.get(id) ?? 0), 0) / nb.length
-          : (tempY.get(b.id) ?? 0)
-      return ba - bb
-    })
-    primaryActors.forEach((a, i) => tempY.set(a.id, i * 130))
-
-    // Sort rightActors by connected useCases
-    rightActors.sort((a, b) => {
-      const na = getNeighbors(a.id).filter((id) => tempY.has(id))
-      const nb = getNeighbors(b.id).filter((id) => tempY.has(id))
-      const ba =
-        na.length > 0
-          ? na.reduce((s, id) => s + (tempY.get(id) ?? 0), 0) / na.length
-          : (tempY.get(a.id) ?? 0)
-      const bb =
-        nb.length > 0
-          ? nb.reduce((s, id) => s + (tempY.get(id) ?? 0), 0) / nb.length
-          : (tempY.get(b.id) ?? 0)
-      return ba - bb
-    })
-    rightActors.forEach((a, i) => tempY.set(a.id, i * 130))
+    sortCol(col0, 100)
+    sortCol(col1, 100)
+    sortCol(primaryActors, 130)
+    sortCol(rightActors, 130)
   }
 
   // Compute coordinates
@@ -428,6 +548,7 @@ export function computeTidyLayout(nodes: Node[], edges: Edge[]): Node[] {
 
   const newPositions = new Map<string, { x: number; y: number }>()
   const newSizes = new Map<string, { width: number; height: number }>()
+  const placedBoxes = new Map<string, BoxRect>()
 
   // Place primary boundary (and any extra boundaries)
   boundaries.forEach((b, idx) => {
@@ -454,10 +575,13 @@ export function computeTidyLayout(nodes: Node[], edges: Edge[]): Node[] {
         2
     )
   col0.forEach((u, idx) => {
-    newPositions.set(u.id, {
+    const pos = {
       x: Math.round(ucCol0X),
       y: Math.round(col0StartY + idx * ucRowGap),
-    })
+    }
+    const box = getNodeBox(u)
+    newPositions.set(u.id, pos)
+    placedBoxes.set(u.id, { ...pos, w: box.w, h: box.h })
   })
 
   // Center col1 vertically inside boundary
@@ -474,10 +598,13 @@ export function computeTidyLayout(nodes: Node[], edges: Edge[]): Node[] {
         2
     )
   col1.forEach((u, idx) => {
-    newPositions.set(u.id, {
+    const pos = {
       x: Math.round(ucCol1X),
       y: Math.round(col1StartY + idx * ucRowGap),
-    })
+    }
+    const box = getNodeBox(u)
+    newPositions.set(u.id, pos)
+    placedBoxes.set(u.id, { ...pos, w: box.w, h: box.h })
   })
 
   // Place primary actors on the left
@@ -486,10 +613,13 @@ export function computeTidyLayout(nodes: Node[], edges: Edge[]): Node[] {
   const pActorsStartY =
     boundaryTop + Math.max(20, (computedBoundaryHeight - pActorsHeight) / 2)
   primaryActors.forEach((a, idx) => {
-    newPositions.set(a.id, {
+    const pos = {
       x: 60,
       y: Math.round(pActorsStartY + idx * actorRowGap),
-    })
+    }
+    const box = getNodeBox(a)
+    newPositions.set(a.id, pos)
+    placedBoxes.set(a.id, { ...pos, w: box.w, h: box.h })
   })
 
   // Place secondary / system actors on the right
@@ -498,19 +628,24 @@ export function computeTidyLayout(nodes: Node[], edges: Edge[]): Node[] {
   const rActorsStartY =
     boundaryTop + Math.max(20, (computedBoundaryHeight - rActorsHeight) / 2)
   rightActors.forEach((a, idx) => {
-    newPositions.set(a.id, {
+    const pos = {
       x: Math.round(rightActorX),
       y: Math.round(rActorsStartY + idx * actorRowGap),
-    })
+    }
+    const box = getNodeBox(a)
+    newPositions.set(a.id, pos)
+    placedBoxes.set(a.id, { ...pos, w: box.w, h: box.h })
   })
 
-  // Place notes neatly below the boundary
-  notes.forEach((n, idx) => {
-    newPositions.set(n.id, {
-      x: Math.round(boundaryLeft + idx * 210),
-      y: Math.round(boundaryTop + computedBoundaryHeight + 36),
-    })
-  })
+  // Place notes near their connected nodes (or neatly below the boundary if unattached)
+  const notePositions = placeNotesNearTargets(
+    notes,
+    placedBoxes,
+    edges,
+    Math.round(boundaryLeft),
+    Math.round(boundaryTop + computedBoundaryHeight + 36)
+  )
+  notePositions.forEach((pos, id) => newPositions.set(id, pos))
 
   return nodes.map((n) => {
     const pos = newPositions.get(n.id)
@@ -529,4 +664,3 @@ export function computeTidyLayout(nodes: Node[], edges: Edge[]): Node[] {
     }
   })
 }
-
