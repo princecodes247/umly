@@ -1,12 +1,12 @@
 import { memo, useState, useEffect } from 'react'
 import {
-  Handle,
   Position,
   NodeToolbar,
   NodeResizer,
   useReactFlow,
   type NodeProps,
 } from '@xyflow/react'
+import { SafeHandle as Handle } from './SafeHandle'
 import {
   Trash2,
   Copy,

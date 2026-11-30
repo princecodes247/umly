@@ -1180,6 +1180,14 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
     clientX: number
     clientY: number
   } | null>(null)
+  const handlePointerDownRef = useRef<{
+    nodeId: string
+    dir: QuickCreateDirection
+    clientX: number
+    clientY: number
+  } | null>(null)
+  const quickCreatedInPointerUpRef = useRef(false)
+  const suppressNextHandleClickRef = useRef(false)
   const [hoveredHandle, setHoveredHandle] = useState<{
     nodeId: string
     dir: QuickCreateDirection
@@ -1214,6 +1222,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
 
   const onConnect = useCallback(
     (params: Connection) => {
+      if (params.source === params.target) return
       connectedInLastAttemptRef.current = true
       const startNodeId = connectStartRef.current?.nodeId
 
@@ -1359,15 +1368,87 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
     []
   )
 
+  const executeQuickCreate = useCallback(
+    (fromNode: Node, dir: QuickCreateDirection) => {
+      if (fromNode.type === 'boundary') return
+      const opts = getTargetOptionsForDirection(
+        fromNode.type,
+        diagramType,
+        dir
+      )
+      const opt = opts[quickCreateCycleIndex % opts.length]
+      const placement = computeQuickCreatePlacement(
+        fromNode,
+        nodes,
+        dir,
+        opt
+      )
+      setHoveredHandle(null)
+      if (placement.snapTarget) {
+        pushSnapshot()
+        const fp = getFloatingEdgeParams(fromNode, placement.snapTarget)
+        const newEdge: Edge = {
+          id: `edge-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          source: fromNode.id,
+          target: placement.snapTarget.id,
+          sourceHandle: toSourceHandleId(fp.sourcePos),
+          targetHandle: toTargetHandleId(fp.targetPos),
+          type: 'umlEdge',
+          selected: true,
+          data: {
+            relationshipType: placement.snapRelType,
+            routingStyle: defaultRoutingStyle,
+            ...(placement.snapRelType === 'er'
+              ? {
+                  erSourceCardinality: 'one_only',
+                  erTargetCardinality: 'zero_or_many',
+                  erIdentifying: false,
+                }
+              : {}),
+          },
+        }
+        setEdges((eds) => [
+          ...eds.map((e) => ({ ...e, selected: false })),
+          newEdge,
+        ])
+      } else {
+        createConnectedElement(
+          fromNode.id,
+          opt.targetType,
+          opt.relationshipType,
+          { x: placement.rect.x, y: placement.rect.y },
+          true,
+          placement.boundaryResize
+        )
+      }
+    },
+    [
+      diagramType,
+      quickCreateCycleIndex,
+      nodes,
+      pushSnapshot,
+      defaultRoutingStyle,
+      setEdges,
+      createConnectedElement,
+    ]
+  )
+
   const onConnectEnd = useCallback(
     (
       event: MouseEvent | TouchEvent,
       connectionState: FinalConnectionState
     ) => {
       isConnectingRef.current = false
-      if (connectedInLastAttemptRef.current) return
-      if (connectionState.isValid) return
-      const fromNode = connectionState.fromNode
+      if (quickCreatedInPointerUpRef.current) {
+        quickCreatedInPointerUpRef.current = false
+        return
+      }
+      const startInfo = connectStartRef.current
+      const fromNode =
+        connectionState.fromNode ||
+        (startInfo?.nodeId
+          ? nodes.find((n) => n.id === startInfo.nodeId)
+          : undefined)
       if (!fromNode || fromNode.type === 'boundary') return
 
       const clientX =
@@ -1379,70 +1460,23 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
           ? event.changedTouches[0]?.clientY ?? 0
           : event.clientY
 
-      const startInfo = connectStartRef.current
       const dragDist = startInfo
         ? Math.hypot(clientX - startInfo.clientX, clientY - startInfo.clientY)
         : 999
 
-      // Click (not drag) on a selected node's handle -> instant QuickCreate!
+      // Click with tiny jitter (< 6px) on a handle -> instant QuickCreate!
       if (dragDist < 6) {
         const dir = parseHandleDir(
           connectionState.fromHandle?.id || startInfo?.handleId
         )
         if (dir) {
-          const opts = getTargetOptionsForDirection(
-            fromNode.type,
-            diagramType,
-            dir
-          )
-          const opt = opts[quickCreateCycleIndex % opts.length]
-          const placement = computeQuickCreatePlacement(
-            fromNode,
-            nodes,
-            dir,
-            opt
-          )
-          setHoveredHandle(null)
-          if (placement.snapTarget) {
-            pushSnapshot()
-            const fp = getFloatingEdgeParams(fromNode, placement.snapTarget)
-            const newEdge: Edge = {
-              id: `edge-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-              source: fromNode.id,
-              target: placement.snapTarget.id,
-              sourceHandle: toSourceHandleId(fp.sourcePos),
-              targetHandle: toTargetHandleId(fp.targetPos),
-              type: 'umlEdge',
-              selected: true,
-              data: {
-                relationshipType: placement.snapRelType,
-                routingStyle: defaultRoutingStyle,
-                ...(placement.snapRelType === 'er'
-                  ? {
-                      erSourceCardinality: 'one_only',
-                      erTargetCardinality: 'zero_or_many',
-                      erIdentifying: false,
-                    }
-                  : {}),
-              },
-            }
-            setEdges((eds) => [
-              ...eds.map((e) => ({ ...e, selected: false })),
-              newEdge,
-            ])
-          } else {
-            createConnectedElement(
-              fromNode.id,
-              opt.targetType,
-              opt.relationshipType,
-              { x: placement.rect.x, y: placement.rect.y },
-              true,
-              placement.boundaryResize
-            )
-          }
+          executeQuickCreate(fromNode, dir)
           return
         }
       }
+
+      if (connectedInLastAttemptRef.current) return
+      if (connectionState.isValid) return
 
       // Check if dropped onto an existing node element (in case loose handle wasn't hit directly)
       const elemUnderCursor = document.elementFromPoint(clientX, clientY)
@@ -1474,7 +1508,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
         flowY: flowPos.y,
       })
     },
-    [reactFlowInstance, onConnect]
+    [nodes, executeQuickCreate, reactFlowInstance, onConnect]
   )
 
   // Handle dragging the source or target end of an existing relationship to reconnect it
@@ -2849,6 +2883,57 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
           onDoubleClick={onCanvasDoubleClick}
           onDragOver={onDragOver}
           onDrop={onDrop}
+          onPointerDownCapture={(e) => {
+            quickCreatedInPointerUpRef.current = false
+            if (e.button !== 0) {
+              handlePointerDownRef.current = null
+              return
+            }
+            const handleEl = (e.target as HTMLElement | null)?.closest(
+              '.react-flow__handle'
+            ) as HTMLElement | null
+            if (!handleEl) {
+              handlePointerDownRef.current = null
+              return
+            }
+            const nodeId = handleEl.getAttribute('data-nodeid')
+            const handleId = handleEl.getAttribute('data-handleid')
+            const dir = parseHandleDir(handleId)
+            if (nodeId && dir) {
+              handlePointerDownRef.current = {
+                nodeId,
+                dir,
+                clientX: e.clientX,
+                clientY: e.clientY,
+              }
+            } else {
+              handlePointerDownRef.current = null
+            }
+          }}
+          onPointerUpCapture={(e) => {
+            const start = handlePointerDownRef.current
+            handlePointerDownRef.current = null
+            if (!start || e.button !== 0) return
+            const dist = Math.hypot(
+              e.clientX - start.clientX,
+              e.clientY - start.clientY
+            )
+            if (dist < 6) {
+              const fromNode = nodes.find((n) => n.id === start.nodeId)
+              if (fromNode) {
+                quickCreatedInPointerUpRef.current = true
+                suppressNextHandleClickRef.current = true
+                executeQuickCreate(fromNode, start.dir)
+              }
+            }
+          }}
+          onClickCapture={(e) => {
+            if (suppressNextHandleClickRef.current) {
+              suppressNextHandleClickRef.current = false
+              e.stopPropagation()
+              e.preventDefault()
+            }
+          }}
           onMouseOver={(e) => {
             if (isConnectingRef.current) return
             const handleEl = (e.target as HTMLElement | null)?.closest(
@@ -3306,6 +3391,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
             onConnect={onConnect}
             onConnectStart={onConnectStart}
             onConnectEnd={onConnectEnd}
+            isValidConnection={(conn) => conn.source !== conn.target}
             onReconnect={onReconnect}
             onPaneClick={onPaneClick}
             onPaneContextMenu={onPaneContextMenu}
