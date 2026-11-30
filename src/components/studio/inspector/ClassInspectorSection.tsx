@@ -279,7 +279,7 @@ export const ClassInspectorSection: React.FC<ClassInspectorSectionProps> = ({
                   visibility: '+',
                   name: 'method',
                   params: '',
-                  returnType: 'Void',
+                  returnType: '',
                 },
               ])
             }
@@ -367,7 +367,7 @@ export const ClassInspectorSection: React.FC<ClassInspectorSectionProps> = ({
                     )
                   )
                 }
-                placeholder="Void"
+                placeholder="type"
                 className="w-14 shrink-0 bg-transparent text-[10px] font-mono text-[var(--text-secondary)] text-right outline-none"
               />
               <button

@@ -1060,7 +1060,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
                       visibility: '+',
                       name: 'execute',
                       params: '',
-                      returnType: 'Void',
+                      returnType: '',
                     },
                   ],
                   autoFocusEdit: true,

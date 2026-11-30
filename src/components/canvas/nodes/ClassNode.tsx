@@ -170,7 +170,7 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
       visibility: '+',
       name: `method${classMethods.length + 1}`,
       params: '',
-      returnType: 'Void',
+      returnType: '',
     }
     updateNodeData(id, {
       classMethods: [...classMethods, nextMethod],

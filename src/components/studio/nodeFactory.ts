@@ -102,7 +102,7 @@ export function buildInitialNodeData(
             visibility: '+',
             name: 'execute',
             params: '',
-            returnType: 'Void',
+            returnType: '',
           },
         ],
         autoFocusEdit,

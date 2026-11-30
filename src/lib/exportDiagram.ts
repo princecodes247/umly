@@ -236,7 +236,8 @@ export function generatePlantUml(
         lines.push(`  ${a.visibility}${a.name}: ${a.type}`)
       })
       ;(d.classMethods || []).forEach((m) => {
-        lines.push(`  ${m.visibility}${m.name}(${m.params}): ${m.returnType}`)
+        const ret = m.returnType ? `: ${m.returnType}` : ''
+        lines.push(`  ${m.visibility}${m.name}(${m.params})${ret}`)
       })
       lines.push('}')
       lines.push('')
@@ -507,7 +508,8 @@ export function generateMermaid(
         lines.push(`    ${a.visibility}${a.type} ${a.name}`)
       })
       ;(d.classMethods || []).forEach((m) => {
-        lines.push(`    ${m.visibility}${m.name}(${m.params}) ${m.returnType}`)
+        const ret = m.returnType ? ` ${m.returnType}` : ''
+        lines.push(`    ${m.visibility}${m.name}(${m.params})${ret}`)
       })
       lines.push('  }')
     })
