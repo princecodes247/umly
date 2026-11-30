@@ -12,7 +12,6 @@ import {
   Copy,
   Pencil,
   Plus,
-  Boxes,
   X,
   Minimize2,
   Maximize2,
@@ -402,10 +401,6 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
             )}
             <div className="flex items-center justify-between gap-1.5">
               <div className="relative w-3.5 h-3.5 shrink-0 flex items-center justify-center">
-                <Boxes
-                  className="w-3.5 h-3.5 opacity-80 transition-opacity group-hover:opacity-0"
-                  style={{ color: accent.headerText }}
-                />
                 <button
                   type="button"
                   title="Minimize class"

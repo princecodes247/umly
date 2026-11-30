@@ -13,7 +13,6 @@ import {
   Pencil,
   Plus,
   KeyRound,
-  Table2,
   X,
   Minimize2,
   Maximize2,
@@ -479,23 +478,6 @@ export const ErEntityNode = memo(({ id, data, selected }: NodeProps) => {
             }}
           >
             <div className="flex items-center gap-1.5 min-w-0 flex-1">
-              <div className="relative w-3.5 h-3.5 shrink-0 flex items-center justify-center">
-                <Table2
-                  className="w-3.5 h-3.5 opacity-80 transition-opacity group-hover:opacity-0"
-                  style={{ color: accent.headerText }}
-                />
-                <button
-                  type="button"
-                  title="Minimize entity"
-                  onClick={handleToggleMinimize}
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  style={{ color: accent.headerText }}
-                  className="nodrag nopan absolute inset-0 flex items-center justify-center rounded-[3px] opacity-0 group-hover:opacity-100 hover:bg-[var(--hover-bg)] transition-opacity cursor-pointer"
-                >
-                  <Minimize2 className="w-3 h-3" />
-                </button>
-              </div>
               <div
                 ref={titleRef}
                 contentEditable={isEditingTitle && !isLocked}
@@ -520,11 +502,24 @@ export const ErEntityNode = memo(({ id, data, selected }: NodeProps) => {
               </div>
             </div>
 
-            {isWeak && (
-              <span className="shrink-0 text-[9px] font-mono uppercase px-1 py-0.5 rounded bg-[var(--bg-primary)]/70 border border-[var(--border-subtle)] text-[var(--text-tertiary)]">
-                weak
-              </span>
-            )}
+            <div className="flex items-center gap-1 shrink-0">
+              {isWeak && (
+                <span className="shrink-0 text-[9px] font-mono uppercase px-1 py-0.5 rounded bg-[var(--bg-primary)]/70 border border-[var(--border-subtle)] text-[var(--text-tertiary)]">
+                  weak
+                </span>
+              )}
+              <button
+                type="button"
+                title="Minimize entity"
+                onClick={handleToggleMinimize}
+                onPointerDown={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.stopPropagation()}
+                style={{ color: accent.headerText }}
+                className="nodrag nopan w-4 h-4 flex items-center justify-center rounded-[3px] opacity-0 group-hover:opacity-100 hover:bg-[var(--hover-bg)] transition-opacity cursor-pointer"
+              >
+                <Minimize2 className="w-3 h-3" />
+              </button>
+            </div>
           </div>
 
           {/* Attributes List */}
