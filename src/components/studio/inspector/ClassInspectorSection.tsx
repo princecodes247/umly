@@ -19,6 +19,9 @@ import {
   parseClassMethodsText,
   shouldInterceptClassMemberPaste,
   mergePastedClassMembers,
+  isFullInputSelection,
+  isDefaultAttrPlaceholder,
+  isDefaultMethodPlaceholder,
 } from '../../../lib/classMemberParser'
 
 type ClassRowContextMenu =
@@ -220,13 +223,15 @@ export const ClassInspectorSection: React.FC<ClassInspectorSectionProps> = ({
                   const parsed = parseClassAttributesText(text)
                   if (parsed.length === 0) return
                   e.preventDefault()
+                  const replaceSelected = isFullInputSelection(e.currentTarget)
                   updateAttrs(
                     mergePastedClassMembers(
                       attrs,
                       idx,
                       parsed,
                       (a) =>
-                        !a.name.trim() || /^field\d*$/i.test(a.name.trim())
+                        replaceSelected ||
+                        isDefaultAttrPlaceholder(a.name, attrs.length)
                     )
                   )
                 }}
@@ -335,13 +340,15 @@ export const ClassInspectorSection: React.FC<ClassInspectorSectionProps> = ({
                   const parsed = parseClassMethodsText(text)
                   if (parsed.length === 0) return
                   e.preventDefault()
+                  const replaceSelected = isFullInputSelection(e.currentTarget)
                   updateMethods(
                     mergePastedClassMembers(
                       methods,
                       idx,
                       parsed,
                       (m) =>
-                        !m.name.trim() || /^method\d*$/i.test(m.name.trim())
+                        replaceSelected ||
+                        isDefaultMethodPlaceholder(m.name, methods.length)
                     )
                   )
                 }}

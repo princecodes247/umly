@@ -198,12 +198,12 @@ export function mergePastedClassMembers<T>(
   list: T[],
   targetIndex: number,
   parsed: T[],
-  isPlaceholder: (item: T) => boolean
+  shouldReplace: (item: T) => boolean
 ): T[] {
   if (parsed.length === 0) return list
   const next = [...list]
   if (targetIndex >= 0 && targetIndex < next.length) {
-    if (isPlaceholder(next[targetIndex])) {
+    if (shouldReplace(next[targetIndex])) {
       next.splice(targetIndex, 1, ...parsed)
     } else {
       next.splice(targetIndex + 1, 0, ...parsed)
@@ -211,5 +211,33 @@ export function mergePastedClassMembers<T>(
     return next
   }
   return [...next, ...parsed]
+}
+
+export function isFullInputSelection(input: HTMLInputElement): boolean {
+  return (
+    input.selectionStart === 0 &&
+    input.selectionEnd === input.value.length &&
+    input.value.length > 0
+  )
+}
+
+export function isDefaultAttrPlaceholder(
+  name: string,
+  totalCount: number
+): boolean {
+  const trimmed = name.trim()
+  if (!trimmed) return true
+  if (/^(field|attribute|attr)\d*$/i.test(trimmed)) return true
+  return totalCount === 1 && trimmed === 'id'
+}
+
+export function isDefaultMethodPlaceholder(
+  name: string,
+  totalCount: number
+): boolean {
+  const trimmed = name.trim()
+  if (!trimmed) return true
+  if (/^(method|fn|func)\d*$/i.test(trimmed)) return true
+  return totalCount === 1 && trimmed === 'execute'
 }
 

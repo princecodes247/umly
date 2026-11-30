@@ -31,6 +31,9 @@ import {
   parseClassMethodsText,
   shouldInterceptClassMemberPaste,
   mergePastedClassMembers,
+  isFullInputSelection,
+  isDefaultAttrPlaceholder,
+  isDefaultMethodPlaceholder,
 } from '../../../lib/classMemberParser'
 
 const VISIBILITY_CYCLE: ClassVisibility[] = ['+', '-', '#', '~']
@@ -507,6 +510,9 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
                           const parsed = parseClassAttributesText(text)
                           if (parsed.length === 0) return
                           e.preventDefault()
+                          const replaceSelected = isFullInputSelection(
+                            e.currentTarget
+                          )
                           const idx = classAttributes.findIndex(
                             (a) => a.id === attr.id
                           )
@@ -516,8 +522,11 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
                               idx,
                               parsed,
                               (a) =>
-                                !a.name.trim() ||
-                                /^field\d*$/i.test(a.name.trim())
+                                replaceSelected ||
+                                isDefaultAttrPlaceholder(
+                                  a.name,
+                                  classAttributes.length
+                                )
                             ),
                           })
                           setEditingMember(null)
@@ -641,6 +650,9 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
                             const parsed = parseClassMethodsText(text)
                             if (parsed.length === 0) return
                             e.preventDefault()
+                            const replaceSelected = isFullInputSelection(
+                              e.currentTarget
+                            )
                             const idx = classMethods.findIndex(
                               (m) => m.id === method.id
                             )
@@ -650,8 +662,11 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
                                 idx,
                                 parsed,
                                 (m) =>
-                                  !m.name.trim() ||
-                                  /^method\d*$/i.test(m.name.trim())
+                                  replaceSelected ||
+                                  isDefaultMethodPlaceholder(
+                                    m.name,
+                                    classMethods.length
+                                  )
                               ),
                             })
                             setEditingMember(null)
