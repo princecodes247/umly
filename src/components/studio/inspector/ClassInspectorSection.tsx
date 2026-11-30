@@ -1,5 +1,7 @@
-import React from 'react'
+import React, { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Plus, X } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import type {
   ClassAttribute,
   ClassKind,
@@ -7,6 +9,24 @@ import type {
   ClassVisibility,
   UmlNodeData,
 } from '../../../types/game'
+import {
+  CanvasContextMenu,
+  ContextMenuItem,
+  ContextMenuDivider,
+} from '../CanvasContextMenu'
+
+type ClassRowContextMenu =
+  | { kind: 'attr'; id: string; x: number; y: number }
+  | { kind: 'method'; id: string; x: number; y: number }
+
+function makeUniqueCopyName(baseName: string, existingNames: Set<string>): string {
+  let copyName = `${baseName}Copy`
+  let suffix = 2
+  while (existingNames.has(copyName)) {
+    copyName = `${baseName}Copy${suffix++}`
+  }
+  return copyName
+}
 
 interface ClassInspectorSectionProps {
   nodeId: string
@@ -29,11 +49,61 @@ export const ClassInspectorSection: React.FC<ClassInspectorSectionProps> = ({
     ? nodeData.classMethods
     : []
 
+  const [rowMenu, setRowMenu] = useState<ClassRowContextMenu | null>(null)
+
   const updateAttrs = (next: ClassAttribute[]) => {
     onUpdateNodeData(nodeId, { classAttributes: next })
   }
   const updateMethods = (next: ClassMethod[]) => {
     onUpdateNodeData(nodeId, { classMethods: next })
+  }
+
+  const duplicateAttr = (id: string) => {
+    const idx = attrs.findIndex((a) => a.id === id)
+    if (idx === -1) return
+    const target = attrs[idx]
+    const copyName = makeUniqueCopyName(
+      target.name,
+      new Set(attrs.map((a) => a.name))
+    )
+    const next = [...attrs]
+    next.splice(idx + 1, 0, {
+      ...target,
+      id: `attr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      name: copyName,
+    })
+    updateAttrs(next)
+  }
+
+  const duplicateMethod = (id: string) => {
+    const idx = methods.findIndex((m) => m.id === id)
+    if (idx === -1) return
+    const target = methods[idx]
+    const copyName = makeUniqueCopyName(
+      target.name,
+      new Set(methods.map((m) => m.name))
+    )
+    const next = [...methods]
+    next.splice(idx + 1, 0, {
+      ...target,
+      id: `meth-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      name: copyName,
+    })
+    updateMethods(next)
+  }
+
+  const moveItem = <T,>(
+    list: T[],
+    index: number,
+    delta: -1 | 1,
+    apply: (next: T[]) => void
+  ) => {
+    const targetIdx = index + delta
+    if (targetIdx < 0 || targetIdx >= list.length) return
+    const next = [...list]
+    const [moved] = next.splice(index, 1)
+    next.splice(targetIdx, 0, moved)
+    apply(next)
   }
 
   return (
@@ -97,6 +167,16 @@ export const ClassInspectorSection: React.FC<ClassInspectorSectionProps> = ({
           {attrs.map((attr) => (
             <div
               key={attr.id}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setRowMenu({
+                  kind: 'attr',
+                  id: attr.id,
+                  x: e.clientX,
+                  y: e.clientY,
+                })
+              }}
               className="flex items-center gap-1 bg-[var(--bg-secondary)] border border-[var(--border-subtle)] rounded-[5px] px-1.5 py-1"
             >
               <button
@@ -186,6 +266,16 @@ export const ClassInspectorSection: React.FC<ClassInspectorSectionProps> = ({
           {methods.map((meth) => (
             <div
               key={meth.id}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setRowMenu({
+                  kind: 'method',
+                  id: meth.id,
+                  x: e.clientX,
+                  y: e.clientY,
+                })
+              }}
               className="flex items-center gap-1 bg-[var(--bg-secondary)] border border-[var(--border-subtle)] rounded-[5px] px-1.5 py-1"
             >
               <button
@@ -248,6 +338,83 @@ export const ClassInspectorSection: React.FC<ClassInspectorSectionProps> = ({
           ))}
         </div>
       </div>
+
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {rowMenu &&
+              (() => {
+                const isAttr = rowMenu.kind === 'attr'
+                const idx = isAttr
+                  ? attrs.findIndex((a) => a.id === rowMenu.id)
+                  : methods.findIndex((m) => m.id === rowMenu.id)
+                if (idx === -1) return null
+                const total = isAttr ? attrs.length : methods.length
+
+                return (
+                  <CanvasContextMenu
+                    x={rowMenu.x}
+                    y={rowMenu.y}
+                    estimatedHeight={190}
+                    onClose={() => setRowMenu(null)}
+                  >
+                    <ContextMenuItem
+                      label={isAttr ? 'Duplicate attribute' : 'Duplicate method'}
+                      onClick={() => {
+                        if (isAttr) {
+                          duplicateAttr(rowMenu.id)
+                        } else {
+                          duplicateMethod(rowMenu.id)
+                        }
+                        setRowMenu(null)
+                      }}
+                    />
+                    <ContextMenuDivider />
+                    <ContextMenuItem
+                      label="Move up"
+                      disabled={idx === 0}
+                      onClick={() => {
+                        if (isAttr) {
+                          moveItem(attrs, idx, -1, updateAttrs)
+                        } else {
+                          moveItem(methods, idx, -1, updateMethods)
+                        }
+                        setRowMenu(null)
+                      }}
+                    />
+                    <ContextMenuItem
+                      label="Move down"
+                      disabled={idx >= total - 1}
+                      onClick={() => {
+                        if (isAttr) {
+                          moveItem(attrs, idx, 1, updateAttrs)
+                        } else {
+                          moveItem(methods, idx, 1, updateMethods)
+                        }
+                        setRowMenu(null)
+                      }}
+                    />
+                    <ContextMenuDivider />
+                    <ContextMenuItem
+                      label={isAttr ? 'Delete attribute' : 'Delete method'}
+                      danger
+                      onClick={() => {
+                        if (isAttr) {
+                          updateAttrs(attrs.filter((a) => a.id !== rowMenu.id))
+                        } else {
+                          updateMethods(
+                            methods.filter((m) => m.id !== rowMenu.id)
+                          )
+                        }
+                        setRowMenu(null)
+                      }}
+                    />
+                  </CanvasContextMenu>
+                )
+              })()}
+          </AnimatePresence>,
+          document.body
+        )}
     </div>
   )
 }

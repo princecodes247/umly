@@ -1,6 +1,13 @@
-import React from 'react'
+import React, { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Copy, KeyRound, Plus, X } from 'lucide-react'
+import { AnimatePresence } from 'motion/react'
 import type { ErAttribute, UmlNodeData } from '../../../types/game'
+import {
+  CanvasContextMenu,
+  ContextMenuItem,
+  ContextMenuDivider,
+} from '../CanvasContextMenu'
 
 interface ErInspectorSectionProps {
   nodeId: string
@@ -17,8 +24,41 @@ export const ErInspectorSection: React.FC<ErInspectorSectionProps> = ({
     ? nodeData.attributes
     : []
 
+  const [attrMenu, setAttrMenu] = useState<{
+    id: string
+    x: number
+    y: number
+  } | null>(null)
+
   const updateAttrs = (next: ErAttribute[]) => {
     onUpdateNodeData(nodeId, { attributes: next })
+  }
+
+  const duplicateAttrAt = (idx: number) => {
+    const attr = attrs[idx]
+    if (!attr) return
+    const existingNames = new Set(attrs.map((a) => a.name))
+    let copyName = `${attr.name}_copy`
+    let suffix = 2
+    while (existingNames.has(copyName)) {
+      copyName = `${attr.name}_copy_${suffix++}`
+    }
+    const next = [...attrs]
+    next.splice(idx + 1, 0, {
+      ...attr,
+      id: `attr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      name: copyName,
+    })
+    updateAttrs(next)
+  }
+
+  const moveAttr = (idx: number, delta: -1 | 1) => {
+    const targetIdx = idx + delta
+    if (targetIdx < 0 || targetIdx >= attrs.length) return
+    const next = [...attrs]
+    const [moved] = next.splice(idx, 1)
+    next.splice(targetIdx, 0, moved)
+    updateAttrs(next)
   }
 
   return (
@@ -72,6 +112,11 @@ export const ErInspectorSection: React.FC<ErInspectorSectionProps> = ({
           {attrs.map((attr, idx) => (
             <div
               key={attr.id}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setAttrMenu({ id: attr.id, x: e.clientX, y: e.clientY })
+              }}
               className="p-1.5 rounded-[5px] border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/60 space-y-1.5"
             >
               <div className="flex items-center gap-1">
@@ -99,21 +144,7 @@ export const ErInspectorSection: React.FC<ErInspectorSectionProps> = ({
                 />
                 <button
                   type="button"
-                  onClick={() => {
-                    const existingNames = new Set(attrs.map((a) => a.name))
-                    let copyName = `${attr.name}_copy`
-                    let suffix = 2
-                    while (existingNames.has(copyName)) {
-                      copyName = `${attr.name}_copy_${suffix++}`
-                    }
-                    const next = [...attrs]
-                    next.splice(idx + 1, 0, {
-                      ...attr,
-                      id: `attr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-                      name: copyName,
-                    })
-                    updateAttrs(next)
-                  }}
+                  onClick={() => duplicateAttrAt(idx)}
                   title="Duplicate attribute"
                   className="p-1 rounded-[4px] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
                 >
@@ -210,6 +241,93 @@ export const ErInspectorSection: React.FC<ErInspectorSectionProps> = ({
           ))}
         </div>
       </div>
+
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {attrMenu &&
+              (() => {
+                const idx = attrs.findIndex((a) => a.id === attrMenu.id)
+                if (idx === -1) return null
+                const attr = attrs[idx]
+
+                return (
+                  <CanvasContextMenu
+                    x={attrMenu.x}
+                    y={attrMenu.y}
+                    estimatedHeight={290}
+                    onClose={() => setAttrMenu(null)}
+                  >
+                    <ContextMenuItem
+                      label="Duplicate attribute"
+                      onClick={() => {
+                        duplicateAttrAt(idx)
+                        setAttrMenu(null)
+                      }}
+                    />
+                    <ContextMenuDivider />
+                    <ContextMenuItem
+                      label="Move up"
+                      disabled={idx === 0}
+                      onClick={() => {
+                        moveAttr(idx, -1)
+                        setAttrMenu(null)
+                      }}
+                    />
+                    <ContextMenuItem
+                      label="Move down"
+                      disabled={idx >= attrs.length - 1}
+                      onClick={() => {
+                        moveAttr(idx, 1)
+                        setAttrMenu(null)
+                      }}
+                    />
+                    <ContextMenuDivider />
+                    <ContextMenuItem
+                      label="Primary key"
+                      checked={Boolean(attr.isPrimaryKey)}
+                      onClick={() => {
+                        const next = [...attrs]
+                        next[idx] = { ...attr, isPrimaryKey: !attr.isPrimaryKey }
+                        updateAttrs(next)
+                        setAttrMenu(null)
+                      }}
+                    />
+                    <ContextMenuItem
+                      label="Foreign key"
+                      checked={Boolean(attr.isForeignKey)}
+                      onClick={() => {
+                        const next = [...attrs]
+                        next[idx] = { ...attr, isForeignKey: !attr.isForeignKey }
+                        updateAttrs(next)
+                        setAttrMenu(null)
+                      }}
+                    />
+                    <ContextMenuItem
+                      label="Nullable"
+                      checked={Boolean(attr.isNullable)}
+                      onClick={() => {
+                        const next = [...attrs]
+                        next[idx] = { ...attr, isNullable: !attr.isNullable }
+                        updateAttrs(next)
+                        setAttrMenu(null)
+                      }}
+                    />
+                    <ContextMenuDivider />
+                    <ContextMenuItem
+                      label="Delete attribute"
+                      danger
+                      onClick={() => {
+                        updateAttrs(attrs.filter((a) => a.id !== attrMenu.id))
+                        setAttrMenu(null)
+                      }}
+                    />
+                  </CanvasContextMenu>
+                )
+              })()}
+          </AnimatePresence>,
+          document.body
+        )}
     </div>
   )
 }

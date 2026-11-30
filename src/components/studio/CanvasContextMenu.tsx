@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { Check } from 'lucide-react'
 import {
@@ -10,6 +10,7 @@ interface CanvasContextMenuProps {
   x: number
   y: number
   estimatedHeight?: number
+  onClose?: () => void
   children: React.ReactNode
 }
 
@@ -22,12 +23,31 @@ export function CanvasContextMenu({
   x,
   y,
   estimatedHeight = 280,
+  onClose,
   children,
 }: CanvasContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState(() =>
     computeViewportSafePosition(x, y, MENU_WIDTH, estimatedHeight)
   )
+
+  useEffect(() => {
+    if (!onClose) return
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Element | null
+      if (target?.closest('.floating-context-menu')) return
+      onClose()
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('pointerdown', handlePointerDown, true)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown, true)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [onClose])
 
   useLayoutEffect(() => {
     const updatePosition = () => {
