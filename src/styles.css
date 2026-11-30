@@ -518,6 +518,11 @@ svg.react-flow__edges:has(.react-flow__edge.updating),
   cursor: grabbing !important;
 }
 
+/* Ensure connection handles always sit above NodeResizer edge lines for QuickCreate & dragging */
+.react-flow__handle {
+  z-index: 30 !important;
+}
+
 /* Custom Cursor System: hide native cursor only inside the canvas on fine-pointer devices */
 @media (pointer: fine) {
   html.custom-cursor-active .react-flow,
