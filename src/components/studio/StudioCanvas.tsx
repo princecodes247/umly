@@ -1051,7 +1051,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
                       id: `attr-${timestamp}-1`,
                       visibility: '-',
                       name: 'id',
-                      type: 'string',
+                      type: 'String',
                     },
                   ],
                   classMethods: [
@@ -1060,7 +1060,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
                       visibility: '+',
                       name: 'execute',
                       params: '',
-                      returnType: 'void',
+                      returnType: 'Void',
                     },
                   ],
                   autoFocusEdit: true,

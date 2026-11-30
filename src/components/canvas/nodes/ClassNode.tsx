@@ -151,7 +151,7 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
       id: `cattr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       visibility: '-',
       name: `field${classAttributes.length + 1}`,
-      type: 'string',
+      type: 'String',
     }
     updateNodeData(id, {
       classAttributes: [...classAttributes, nextAttr],
@@ -167,7 +167,7 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
       visibility: '+',
       name: `method${classMethods.length + 1}`,
       params: '',
-      returnType: 'void',
+      returnType: 'Void',
     }
     updateNodeData(id, {
       classMethods: [...classMethods, nextMethod],

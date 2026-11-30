@@ -159,7 +159,7 @@ export const ClassInspectorSection: React.FC<ClassInspectorSectionProps> = ({
                   id: `attr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
                   visibility: '-',
                   name: 'field',
-                  type: 'string',
+                  type: 'String',
                 },
               ])
             }
@@ -274,7 +274,7 @@ export const ClassInspectorSection: React.FC<ClassInspectorSectionProps> = ({
                   visibility: '+',
                   name: 'method',
                   params: '',
-                  returnType: 'void',
+                  returnType: 'Void',
                 },
               ])
             }
@@ -360,7 +360,7 @@ export const ClassInspectorSection: React.FC<ClassInspectorSectionProps> = ({
                     )
                   )
                 }
-                placeholder="void"
+                placeholder="Void"
                 className="w-14 shrink-0 bg-transparent text-[10px] font-mono text-[var(--text-secondary)] text-right outline-none"
               />
               <button

@@ -94,7 +94,7 @@ export function buildInitialNodeData(
         width: 230,
         classKind: 'class',
         classAttributes: [
-          { id: `ca-${now}-1`, visibility: '-', name: 'id', type: 'string' },
+          { id: `ca-${now}-1`, visibility: '-', name: 'id', type: 'String' },
         ],
         classMethods: [
           {
@@ -102,7 +102,7 @@ export function buildInitialNodeData(
             visibility: '+',
             name: 'execute',
             params: '',
-            returnType: 'void',
+            returnType: 'Void',
           },
         ],
         autoFocusEdit,

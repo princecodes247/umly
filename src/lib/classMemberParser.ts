@@ -49,7 +49,7 @@ export function parseClassAttributeLine(line: string): ClassAttribute | null {
   const colonIdx = rest.indexOf(':')
   if (colonIdx !== -1) {
     const name = rest.slice(0, colonIdx).trim()
-    const type = rest.slice(colonIdx + 1).trim() || 'string'
+    const type = rest.slice(colonIdx + 1).trim() || 'String'
     if (!name) return null
     return {
       id: makeId('attr'),
@@ -78,7 +78,7 @@ export function parseClassAttributeLine(line: string): ClassAttribute | null {
     id: makeId('attr'),
     visibility,
     name: rest,
-    type: 'string',
+    type: 'String',
   }
 }
 
@@ -116,16 +116,16 @@ export function parseClassMethodLine(line: string): ClassMethod | null {
     const afterParen = rest.slice(closeParen + 1).trim()
 
     let name = beforeParen
-    let returnType = 'void'
+    let returnType = 'Void'
 
     // Return type after `: Type`
     if (afterParen.startsWith(':')) {
-      returnType = afterParen.slice(1).trim() || 'void'
+      returnType = afterParen.slice(1).trim() || 'Void'
     } else {
       // Prefix return type: `Type methodName`
       const lastSpace = beforeParen.lastIndexOf(' ')
       if (lastSpace !== -1) {
-        returnType = beforeParen.slice(0, lastSpace).trim() || 'void'
+        returnType = beforeParen.slice(0, lastSpace).trim() || 'Void'
         name = beforeParen.slice(lastSpace + 1).trim()
       }
     }
@@ -144,14 +144,14 @@ export function parseClassMethodLine(line: string): ClassMethod | null {
   const colonIdx = rest.indexOf(':')
   if (colonIdx !== -1) {
     const name = rest.slice(0, colonIdx).trim()
-    const returnType = rest.slice(colonIdx + 1).trim() || 'void'
+    const returnType = rest.slice(colonIdx + 1).trim() || 'Void'
     if (!name) return null
     return { id: makeId('meth'), visibility: vis, name, params: '', returnType }
   }
 
   const lastSpace = rest.lastIndexOf(' ')
   if (lastSpace !== -1) {
-    const returnType = rest.slice(0, lastSpace).trim() || 'void'
+    const returnType = rest.slice(0, lastSpace).trim() || 'Void'
     const name = rest.slice(lastSpace + 1).trim()
     if (name) {
       return { id: makeId('meth'), visibility: vis, name, params: '', returnType }
@@ -163,7 +163,7 @@ export function parseClassMethodLine(line: string): ClassMethod | null {
     visibility: vis,
     name: rest,
     params: '',
-    returnType: 'void',
+    returnType: 'Void',
   }
 }
 
