@@ -13,6 +13,7 @@ import {
 } from '@xyflow/react'
 import { motion, AnimatePresence } from 'motion/react'
 import { Trash2, ArrowLeftRight, RotateCcw } from 'lucide-react'
+import { useIsMultiSelectActive } from '../useSelectionState'
 import { getAllowedRelationshipTypes } from '../../../lib/umlValidation'
 import {
   getFloatingEdgeParams,
@@ -624,13 +625,25 @@ export const UmlEdge = memo(
       index: number
     } | null>(null)
 
+    const isMultiSelectActive = useIsMultiSelectActive()
     const showActions = Boolean(
-      (selected || isHovered) && !isDraggingAdjustment && !draggingEnd
+      (selected || isHovered) &&
+        !isDraggingAdjustment &&
+        !draggingEnd &&
+        !isMultiSelectActive
     )
     const hasVisibleLabel = Boolean(stereotypeText)
 
     const selectThisEdge = (e: React.MouseEvent) => {
       e.stopPropagation()
+      if (e.shiftKey || e.metaKey || e.ctrlKey) {
+        setEdges((eds) =>
+          eds.map((edge) =>
+            edge.id === id ? { ...edge, selected: !edge.selected } : edge
+          )
+        )
+        return
+      }
       setNodes((nds) => nds.map((n) => ({ ...n, selected: false })))
       setEdges((eds) =>
         eds.map((edge) => ({
@@ -1160,6 +1173,7 @@ export const UmlEdge = memo(
 
         {/* Visual glow on segments when hovering or dragging */}
         {selected &&
+          !isMultiSelectActive &&
           routingStyle === 'orthogonal' &&
           orthogonalSegments.map((s) => (
             <path
@@ -1182,6 +1196,7 @@ export const UmlEdge = memo(
 
         {/* Draggable segment hit areas covering every orthogonal segment */}
         {selected &&
+          !isMultiSelectActive &&
           routingStyle === 'orthogonal' &&
           orthogonalSegments.map((s) => (
             <path

@@ -7,6 +7,7 @@ import {
   type NodeProps,
 } from '@xyflow/react'
 import { SafeHandle as Handle } from './SafeHandle'
+import { useIsMultiSelectActive } from '../useSelectionState'
 import { Trash2, Copy, Pencil } from 'lucide-react'
 import type { UmlNodeData } from '../../../types/game'
 import { useAutoFocusEdit } from './useAutoFocusEdit'
@@ -143,9 +144,11 @@ const DfdBaseNode = memo(
 
     const customW = typeof nodeData.width === 'number' ? nodeData.width : dims.w
     const customH = typeof nodeData.height === 'number' ? nodeData.height : dims.h
-    const handleVisibility = selected
+    const isMultiSelectActive = useIsMultiSelectActive()
+    const showSingleSelectionUI = Boolean(selected && !isMultiSelectActive)
+    const handleVisibility = showSingleSelectionUI
       ? 'opacity-100'
-      : 'opacity-0 pointer-events-none'
+      : 'opacity-0 !pointer-events-none'
 
     const borderColor = nodeData.isHoveredByDrag
       ? 'var(--primary-btn)'
@@ -209,7 +212,7 @@ const DfdBaseNode = memo(
       >
         {!isLocked && (
           <NodeResizer
-            isVisible={selected}
+            isVisible={showSingleSelectionUI}
             minWidth={dims.minW}
             minHeight={dims.minH}
             lineClassName="!border-[var(--primary-btn)] pointer-events-auto"
@@ -230,9 +233,9 @@ const DfdBaseNode = memo(
           />
         )}
 
-        {selected && !isLocked && !isEditing && (
+        {showSingleSelectionUI && !isLocked && !isEditing && (
           <NodeToolbar
-            isVisible={selected && !isLocked && !isEditing}
+            isVisible={showSingleSelectionUI && !isLocked && !isEditing}
             position={Position.Top}
             offset={12}
             className="nodrag nopan flex items-center gap-0.5 bg-[var(--bg-primary)] border border-[var(--border-default)] p-0.5 rounded-[5px] shadow-lg z-[99999] text-xs"

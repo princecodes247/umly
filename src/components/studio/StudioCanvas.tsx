@@ -530,6 +530,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
 
   // Smart alignment guides ON by default; holding Shift temporarily disables snapping
   const shiftKeyPressedRef = useRef(false)
+  const [isShiftPressed, setIsShiftPressed] = useState(false)
   const [alignmentGuides, setAlignmentGuides] = useState<AlignmentGuides>({
     vertical: null,
     horizontal: null,
@@ -538,17 +539,27 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Shift') {
-        shiftKeyPressedRef.current = true
+        if (!shiftKeyPressedRef.current) {
+          shiftKeyPressedRef.current = true
+          setIsShiftPressed(true)
+        }
         setAlignmentGuides({ vertical: null, horizontal: null })
+        setHoveredHandle(null)
+      } else if (e.key === 'Meta' || e.key === 'Control') {
+        setHoveredHandle(null)
       }
     }
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === 'Shift') {
-        shiftKeyPressedRef.current = false
+        if (shiftKeyPressedRef.current) {
+          shiftKeyPressedRef.current = false
+          setIsShiftPressed(false)
+        }
       }
     }
     const onBlur = () => {
       shiftKeyPressedRef.current = false
+      setIsShiftPressed(false)
       setAlignmentGuides({ vertical: null, horizontal: null })
       if (storeApi.getState().multiSelectionActive) {
         storeApi.setState({ multiSelectionActive: false })
@@ -2885,7 +2896,17 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
           onDrop={onDrop}
           onPointerDownCapture={(e) => {
             quickCreatedInPointerUpRef.current = false
-            if (e.button !== 0) {
+            const storeState = storeApi.getState()
+            const isMultiSelect =
+              e.shiftKey ||
+              e.metaKey ||
+              e.ctrlKey ||
+              shiftKeyPressedRef.current ||
+              selectedNodes.length !== 1 ||
+              selectedEdges.length > 0 ||
+              storeState.multiSelectionActive ||
+              storeState.userSelectionRect !== null
+            if (e.button !== 0 || isMultiSelect) {
               handlePointerDownRef.current = null
               return
             }
@@ -2936,6 +2957,20 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
           }}
           onMouseOver={(e) => {
             if (isConnectingRef.current) return
+            const storeState = storeApi.getState()
+            if (
+              e.shiftKey ||
+              e.metaKey ||
+              e.ctrlKey ||
+              shiftKeyPressedRef.current ||
+              selectedNodes.length !== 1 ||
+              selectedEdges.length > 0 ||
+              storeState.multiSelectionActive ||
+              storeState.userSelectionRect !== null
+            ) {
+              setHoveredHandle(null)
+              return
+            }
             const handleEl = (e.target as HTMLElement | null)?.closest(
               '.react-flow__handle'
             ) as HTMLElement | null
@@ -2943,12 +2978,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
             const nodeId = handleEl.getAttribute('data-nodeid')
             const handleId = handleEl.getAttribute('data-handleid')
             const dir = parseHandleDir(handleId)
-            if (
-              nodeId &&
-              dir &&
-              selectedNodes.length === 1 &&
-              selectedNodes[0].id === nodeId
-            ) {
+            if (nodeId && dir && selectedNodes[0].id === nodeId) {
               setHoveredHandle({ nodeId, dir })
             }
           }}
@@ -3416,7 +3446,9 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
             onSelectionChange={onSelectionChange}
             selectionMode={SelectionMode.Partial}
             multiSelectionKeyCode={MULTI_SELECTION_KEY_CODES}
-            selectionKeyCode="Shift"
+            selectionKeyCode={null}
+            selectionOnDrag={isShiftPressed}
+            panOnDrag={!isShiftPressed}
             panActivationKeyCode="Space"
             snapToGrid={snapToGrid}
             snapGrid={[20, 20]}

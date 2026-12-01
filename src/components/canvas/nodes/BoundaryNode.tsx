@@ -9,6 +9,7 @@ import {
 import { Trash2, Pencil } from 'lucide-react'
 import type { UmlNodeData, NodeAccentColor } from '../../../types/game'
 import { useAutoFocusEdit } from './useAutoFocusEdit'
+import { useIsMultiSelectActive } from '../useSelectionState'
 
 const BOUNDARY_BORDER_COLOR: Record<NodeAccentColor, string> = {
   default: 'var(--border-strong)',
@@ -120,6 +121,9 @@ export const BoundaryNode = memo(({ id, data, selected }: NodeProps) => {
   const width = nodeData.width || 440
   const height = nodeData.height || 380
   const isHoveredByDrag = Boolean(nodeData.isHoveredByDrag)
+  const isMultiSelectActive = useIsMultiSelectActive()
+  const showSingleSelectionUI = Boolean(selected && !isMultiSelectActive)
+
   const customBorderColor =
     BOUNDARY_BORDER_COLOR[nodeData.accentColor || 'default'] ||
     'var(--border-strong)'
@@ -144,9 +148,9 @@ export const BoundaryNode = memo(({ id, data, selected }: NodeProps) => {
       }}
     >
       {/* Minimal delete button positioned clear of resize handles */}
-      {selected && !isLocked && !isEditing && (
+      {showSingleSelectionUI && !isLocked && !isEditing && (
         <NodeToolbar
-          isVisible={selected && !isLocked && !isEditing}
+          isVisible={showSingleSelectionUI && !isLocked && !isEditing}
           position={Position.Top}
           offset={16}
           className="nodrag nopan flex items-center gap-0.5 bg-[var(--bg-primary)] border border-[var(--border-default)] p-1 rounded-full shadow-lg z-[99999] text-xs pointer-events-auto"
@@ -198,7 +202,7 @@ export const BoundaryNode = memo(({ id, data, selected }: NodeProps) => {
       {/* NodeResizer for free resizing */}
       {!isLocked && (
         <NodeResizer
-          isVisible={selected}
+          isVisible={showSingleSelectionUI}
           minWidth={200}
           minHeight={150}
           lineClassName="!border-[var(--primary-btn)] pointer-events-auto"

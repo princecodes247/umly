@@ -7,6 +7,7 @@ import {
   type NodeProps,
 } from '@xyflow/react'
 import { SafeHandle as Handle } from './SafeHandle'
+import { useIsMultiSelectActive } from '../useSelectionState'
 import { Trash2, Copy, ShieldAlert, Pencil } from 'lucide-react'
 import type { UmlNodeData, NodeAccentColor } from '../../../types/game'
 import { useAutoFocusEdit } from './useAutoFocusEdit'
@@ -128,9 +129,11 @@ export const ActorNode = memo(({ id, data, selected }: NodeProps) => {
   const strokeColor =
     ACTOR_ACCENT_COLOR[nodeData.accentColor || 'default'] ||
     'var(--text-primary)'
-  const handleVisibility = selected
+  const isMultiSelectActive = useIsMultiSelectActive()
+  const showSingleSelectionUI = Boolean(selected && !isMultiSelectActive)
+  const handleVisibility = showSingleSelectionUI
     ? 'opacity-100'
-    : 'opacity-0 pointer-events-none'
+    : 'opacity-0 !pointer-events-none'
 
   const customW =
     typeof nodeData.width === 'number' ? nodeData.width : undefined
@@ -161,7 +164,7 @@ export const ActorNode = memo(({ id, data, selected }: NodeProps) => {
       {/* NodeResizer for freeform actor resizing */}
       {!isLocked && (
         <NodeResizer
-          isVisible={selected}
+          isVisible={showSingleSelectionUI}
           minWidth={72}
           minHeight={88}
           lineClassName="!border-[var(--primary-btn)] pointer-events-auto"
@@ -183,9 +186,9 @@ export const ActorNode = memo(({ id, data, selected }: NodeProps) => {
       )}
 
       {/* Compact toolbar positioned clear of the selection ring */}
-      {selected && !isLocked && !isEditing && (
+      {showSingleSelectionUI && !isLocked && !isEditing && (
         <NodeToolbar
-          isVisible={selected && !isLocked && !isEditing}
+          isVisible={showSingleSelectionUI && !isLocked && !isEditing}
           position={Position.Top}
           offset={16}
           className="nodrag nopan flex items-center gap-0.5 bg-[var(--bg-primary)] border border-[var(--border-default)] p-1 rounded-full shadow-lg z-[99999] text-xs"

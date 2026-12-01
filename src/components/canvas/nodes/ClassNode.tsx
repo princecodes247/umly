@@ -7,6 +7,7 @@ import {
   type NodeProps,
 } from '@xyflow/react'
 import { SafeHandle as Handle } from './SafeHandle'
+import { useIsMultiSelectActive } from '../useSelectionState'
 import {
   Trash2,
   Copy,
@@ -224,9 +225,11 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
     headerBg: rawAccent.bandBg,
     headerText: rawAccent.text,
   }
-  const handleVisibility = selected
+  const isMultiSelectActive = useIsMultiSelectActive()
+  const showSingleSelectionUI = Boolean(selected && !isMultiSelectActive)
+  const handleVisibility = showSingleSelectionUI
     ? 'opacity-100'
-    : 'opacity-0 pointer-events-none'
+    : 'opacity-0 !pointer-events-none'
 
   const customW =
     typeof nodeData.width === 'number' ? nodeData.width : undefined
@@ -259,7 +262,7 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
     >
       {!isLocked && (
         <NodeResizer
-          isVisible={selected && !isMinimized}
+          isVisible={showSingleSelectionUI && !isMinimized}
           minWidth={190}
           minHeight={110}
           lineClassName="!border-[var(--primary-btn)] pointer-events-auto"
@@ -280,9 +283,9 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
         />
       )}
 
-      {selected && !isLocked && !isEditingTitle && (
+      {showSingleSelectionUI && !isLocked && !isEditingTitle && (
         <NodeToolbar
-          isVisible={selected && !isLocked && !isEditingTitle}
+          isVisible={showSingleSelectionUI && !isLocked && !isEditingTitle}
           position={Position.Top}
           offset={16}
           className="nodrag nopan flex items-center gap-0.5 bg-[var(--bg-primary)] border border-[var(--border-default)] p-0.5 rounded-[5px] shadow-lg z-[99999] text-xs"
