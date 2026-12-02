@@ -86,7 +86,7 @@ export const DFD_TEMPLATES: DiagramTemplate[] = [
           relationshipType: 'data_flow',
           label: 'Order Request',
           routingStyle: 'bezier',
-          curveOffset: -28,
+          curveOffset: { x: 0, y: -28 },
         },
       },
       {
@@ -98,7 +98,7 @@ export const DFD_TEMPLATES: DiagramTemplate[] = [
           relationshipType: 'data_flow',
           label: 'Confirmation',
           routingStyle: 'bezier',
-          curveOffset: 28,
+          curveOffset: { x: 0, y: 28 },
         },
       },
       {
@@ -259,7 +259,7 @@ export const DFD_TEMPLATES: DiagramTemplate[] = [
           relationshipType: 'data_flow',
           label: 'JWT Cookie',
           routingStyle: 'bezier',
-          curveOffset: -90,
+          curveOffset: { x: 0, y: -90 },
         },
       },
     ],

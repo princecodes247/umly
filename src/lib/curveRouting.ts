@@ -237,18 +237,25 @@ export function getCurvePoints(
   source: Point,
   target: Point,
   rawWaypoints?: Point[],
-  curveOffset?: Point
+  curveOffset?: Point | number
 ): Point[] {
   if (rawWaypoints && rawWaypoints.length > 0) {
     return [source, ...rawWaypoints.map((p) => ({ ...p })), target]
   }
 
-  if (curveOffset) {
+  if (curveOffset !== undefined && curveOffset !== null) {
+    const offset =
+      typeof curveOffset === 'number'
+        ? { x: 0, y: Number.isFinite(curveOffset) ? curveOffset : 0 }
+        : {
+            x: Number.isFinite(curveOffset.x) ? curveOffset.x : 0,
+            y: Number.isFinite(curveOffset.y) ? curveOffset.y : 0,
+          }
     const chordMidX = (source.x + target.x) / 2
     const chordMidY = (source.y + target.y) / 2
     const apex = {
-      x: chordMidX + curveOffset.x,
-      y: chordMidY + curveOffset.y,
+      x: chordMidX + offset.x,
+      y: chordMidY + offset.y,
     }
     return [source, apex, target]
   }
