@@ -1,4 +1,4 @@
-import { memo, useEffect } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import {
   Position,
   NodeToolbar,
@@ -16,7 +16,7 @@ import { NODE_ACCENT_STYLES } from './constants'
 type DfdKind = 'dfdProcess' | 'dfdDataStore' | 'dfdExternalEntity'
 
 const DEFAULT_DIMS: Record<DfdKind, { w: number; h: number; minW: number; minH: number }> = {
-  dfdProcess: { w: 160, h: 84, minW: 110, minH: 60 },
+  dfdProcess: { w: 160, h: 96, minW: 110, minH: 76 },
   dfdDataStore: { w: 184, h: 54, minW: 130, minH: 42 },
   dfdExternalEntity: { w: 148, h: 68, minW: 100, minH: 48 },
 }
@@ -52,6 +52,28 @@ const DfdBaseNode = memo(
         selected: Boolean(selected),
         updateNodeData,
       })
+
+    const [isEditingOwner, setIsEditingOwner] = useState(false)
+    const [ownerDraft, setOwnerDraft] = useState(nodeData.physicalImpl || '')
+    const ownerInputRef = useRef<HTMLInputElement>(null)
+
+    useEffect(() => {
+      if (!isEditingOwner) {
+        setOwnerDraft(nodeData.physicalImpl || '')
+      }
+    }, [nodeData.physicalImpl, isEditingOwner])
+
+    useEffect(() => {
+      if (isEditingOwner && ownerInputRef.current) {
+        ownerInputRef.current.focus()
+        ownerInputRef.current.select()
+      }
+    }, [isEditingOwner])
+
+    const handleFinishEditingOwner = () => {
+      setIsEditingOwner(false)
+      updateNodeData(id, { physicalImpl: ownerDraft.trim() })
+    }
 
     useEffect(() => {
       if (!isEditing && editRef.current) {
@@ -287,14 +309,62 @@ const DfdBaseNode = memo(
             <div className="flex-1 flex items-center justify-center px-3 py-1.5">
               {labelElement}
             </div>
-            {nodeData.physicalImpl && (
-              <div
-                className="px-2 py-0.5 border-t text-[9px] font-mono text-[var(--text-tertiary)] text-center truncate bg-[var(--bg-secondary)]/50"
-                style={{ borderColor: 'var(--border-subtle)' }}
-              >
-                {nodeData.physicalImpl}
-              </div>
-            )}
+            <div
+              onDoubleClick={(e) => {
+                e.stopPropagation()
+                if (!isLocked) setIsEditingOwner(true)
+              }}
+              onClick={(e) => {
+                if (selected && !isLocked && !isEditingOwner) {
+                  e.stopPropagation()
+                  setIsEditingOwner(true)
+                }
+              }}
+              className="px-2 py-0.5 border-t text-[9px] font-mono text-center bg-[var(--bg-secondary)]/50 min-h-[19px] flex items-center justify-center"
+              style={{ borderColor: 'var(--border-subtle)' }}
+              title={
+                isLocked
+                  ? undefined
+                  : 'Double-click or click when selected to set responsible person / system'
+              }
+            >
+              {isEditingOwner && !isLocked ? (
+                <input
+                  ref={ownerInputRef}
+                  type="text"
+                  value={ownerDraft}
+                  placeholder="Responsible / Owner"
+                  onChange={(e) => setOwnerDraft(e.target.value)}
+                  onBlur={handleFinishEditingOwner}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      handleFinishEditingOwner()
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      setOwnerDraft(nodeData.physicalImpl || '')
+                      setIsEditingOwner(false)
+                    }
+                  }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => e.stopPropagation()}
+                  className="nodrag nopan w-full bg-[var(--bg-primary)] text-[var(--text-primary)] text-[9px] font-mono text-center px-1 py-0 rounded-[2px] border border-[var(--primary-btn)] outline-none"
+                />
+              ) : (
+                <span
+                  className={`truncate max-w-full ${
+                    nodeData.physicalImpl
+                      ? 'text-[var(--text-secondary)]'
+                      : 'text-[var(--text-tertiary)]/55 italic'
+                  }`}
+                >
+                  {nodeData.physicalImpl || ''}
+                </span>
+              )}
+            </div>
           </div>
         )}
 

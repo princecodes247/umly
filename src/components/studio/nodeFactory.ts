@@ -26,7 +26,7 @@ export function getDefaultNodeBox(type: StudioElementKind): { w: number; h: numb
         : type === 'umlClass'
           ? 160
           : type === 'dfdProcess'
-            ? 84
+            ? 96
             : type === 'dfdExternalEntity'
               ? 68
               : type === 'dfdDataStore'

@@ -881,7 +881,9 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
 
                 <div className="space-y-1.5">
                   <label className="text-[11px] font-medium text-[var(--text-secondary)]">
-                    Physical Implementation / Medium
+                    {selectedNode.type === 'dfdProcess'
+                      ? 'Responsible / Implementation'
+                      : 'Physical Implementation / Medium'}
                   </label>
                   <input
                     type="text"
@@ -893,7 +895,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                     }
                     placeholder={
                       selectedNode.type === 'dfdProcess'
-                        ? 'e.g. Node.js API, Lambda, Manual Desk'
+                        ? 'e.g. Order Service, Cashier, Manual Desk'
                         : selectedNode.type === 'dfdDataStore'
                           ? 'e.g. PostgreSQL, Redis, S3, Paper File'
                           : 'e.g. Browser, Mobile App, Stripe API'
