@@ -183,7 +183,7 @@ const DfdBaseNode = memo(
         ? 'rounded-[14px] border-2'
         : kind === 'dfdDataStore'
           ? 'rounded-l-[4px] border-y-2 border-l-2'
-          : 'rounded-[4px] border-2'
+          : 'rounded-[50%] border-2'
 
     const labelElement = (
       <div

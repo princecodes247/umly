@@ -167,8 +167,11 @@ export function getBorderIntersectionPoint(
   const dx = targetPoint.x - anchorCx
   const dy = targetPoint.y - anchorCy
 
-  // For wide Use Case ovals, weight horizontal vs vertical distance by aspect ratio so top/bottom handles are chosen naturally when above/below
-  const aspect = node.type === 'useCase' ? (box.w / Math.max(box.h, 1)) * 0.75 : 1.15
+  // For wide oval nodes, weight horizontal vs vertical distance by aspect ratio so top/bottom handles are chosen naturally when above/below
+  const aspect =
+    node.type === 'useCase' || node.type === 'dfdExternalEntity'
+      ? (box.w / Math.max(box.h, 1)) * 0.75
+      : 1.15
 
   if (Math.abs(dx) >= Math.abs(dy) * aspect) {
     return dx >= 0 ? handles[Position.Right] : handles[Position.Left]
