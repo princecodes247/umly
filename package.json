@@ -9,6 +9,7 @@
     "dev": "vite dev --port 3000",
     "generate-routes": "tsr generate",
     "puzzles:index": "node scripts/generate-puzzle-index.mjs",
+    "db:init": "node scripts/init-db.mjs",
     "prebuild": "npm run puzzles:index",
     "build": "vite build",
     "preview": "vite preview"
