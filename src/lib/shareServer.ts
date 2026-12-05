@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import type { Node, Edge } from '@xyflow/react'
+import type { Pool } from 'pg'
 import type { DiagramType } from './diagramStorage'
 
 export interface SharedDiagramRecord {
@@ -31,6 +32,46 @@ const VALID_DIAGRAM_TYPES = new Set<DiagramType>([
 
 const MAX_SHARE_BYTES = 512 * 1024 // 512 KB
 const SHARE_ID_RE = /^[a-zA-Z0-9_-]{6,24}$/
+
+let poolInstance: Pool | null = null
+let schemaReadyPromise: Promise<void> | null = null
+
+async function getPool(): Promise<Pool> {
+  if (!poolInstance) {
+    const connectionString = process.env.DATABASE_URL
+    if (!connectionString) {
+      throw new Error('DATABASE_URL environment variable is not configured')
+    }
+    const { Pool: PgPool } = await import('pg')
+    poolInstance = new PgPool({
+      connectionString,
+      max: 10,
+    })
+  }
+
+  if (!schemaReadyPromise) {
+    schemaReadyPromise = poolInstance
+      .query(`
+        CREATE TABLE IF NOT EXISTS shared_diagrams (
+          id TEXT PRIMARY KEY,
+          content_hash TEXT NOT NULL UNIQUE,
+          title TEXT NOT NULL,
+          diagram_type TEXT NOT NULL,
+          nodes JSONB NOT NULL,
+          edges JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `)
+      .then(() => undefined)
+      .catch((err) => {
+        schemaReadyPromise = null
+        throw err
+      })
+  }
+
+  await schemaReadyPromise
+  return poolInstance
+}
 
 function sanitizeNodes(nodes: Node[]): Node[] {
   return nodes.map((n) => {
@@ -67,21 +108,11 @@ function sanitizeEdges(edges: Edge[]): Edge[] {
   }))
 }
 
-async function getSharesDir(): Promise<string> {
-  const path = await import('node:path')
-  return (
-    process.env.UMLY_SHARES_DIR ||
-    path.resolve(process.cwd(), '.data', 'shares')
-  )
-}
-
 export const createShareFn = createServerFn({ method: 'POST' })
   .validator(
     (input: { title: string; type: string; payloadJson: string }) => input
   )
   .handler(async ({ data }) => {
-    const fs = await import('node:fs/promises')
-    const path = await import('node:path')
     const crypto = await import('node:crypto')
 
     const title =
@@ -108,30 +139,47 @@ export const createShareFn = createServerFn({ method: 'POST' })
       throw new Error('Invalid diagram payload')
     }
 
-    const id = crypto.randomBytes(8).toString('base64url').slice(0, 10)
-    const record: SharedDiagramRecord = {
-      id,
+    const cleanNodes = sanitizeNodes(parsed.nodes)
+    const cleanEdges = sanitizeEdges(parsed.edges)
+    const nodesJson = JSON.stringify(cleanNodes)
+    const edgesJson = JSON.stringify(cleanEdges)
+
+    const canonical = JSON.stringify({
       title,
       type,
-      nodes: sanitizeNodes(parsed.nodes),
-      edges: sanitizeEdges(parsed.edges),
-      createdAt: new Date().toISOString(),
-    }
-
-    const serialized = JSON.stringify(record)
-    if (Buffer.byteLength(serialized, 'utf8') > MAX_SHARE_BYTES) {
+      nodes: cleanNodes,
+      edges: cleanEdges,
+    })
+    if (Buffer.byteLength(canonical, 'utf8') > MAX_SHARE_BYTES) {
       throw new Error('Diagram exceeds maximum share size (512 KB)')
     }
 
-    const dir = await getSharesDir()
-    await fs.mkdir(dir, { recursive: true })
+    const contentHash = crypto
+      .createHash('sha256')
+      .update(canonical)
+      .digest('hex')
+    const candidateId = crypto.randomBytes(8).toString('base64url').slice(0, 10)
 
-    const targetPath = path.join(dir, `${id}.json`)
-    const tempPath = path.join(dir, `${id}.${process.pid}.tmp`)
-    await fs.writeFile(tempPath, serialized, 'utf8')
-    await fs.rename(tempPath, targetPath)
+    const pool = await getPool()
+    const result = await pool.query<{ id: string; created_at: Date }>(
+      `
+        INSERT INTO shared_diagrams (id, content_hash, title, diagram_type, nodes, edges)
+        VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb)
+        ON CONFLICT (content_hash) DO UPDATE
+          SET content_hash = EXCLUDED.content_hash
+        RETURNING id, created_at
+      `,
+      [candidateId, contentHash, title, type, nodesJson, edgesJson]
+    )
 
-    return { id, createdAt: record.createdAt }
+    const row = result.rows[0]
+    return {
+      id: row.id,
+      createdAt:
+        row.created_at instanceof Date
+          ? row.created_at.toISOString()
+          : String(row.created_at),
+    }
   })
 
 export const getShareFn = createServerFn({ method: 'GET' })
@@ -140,31 +188,41 @@ export const getShareFn = createServerFn({ method: 'GET' })
     if (!data?.shareId || !SHARE_ID_RE.test(data.shareId)) {
       return null
     }
-    const fs = await import('node:fs/promises')
-    const path = await import('node:path')
-    const dir = await getSharesDir()
-    const filePath = path.join(dir, `${data.shareId}.json`)
-    try {
-      const raw = await fs.readFile(filePath, 'utf8')
-      const parsed = JSON.parse(raw) as SharedDiagramRecord
-      if (
-        !parsed ||
-        !Array.isArray(parsed.nodes) ||
-        !Array.isArray(parsed.edges)
-      ) {
-        return null
-      }
-      return {
-        id: parsed.id,
-        title: parsed.title,
-        type: parsed.type,
-        payloadJson: JSON.stringify({
-          nodes: parsed.nodes,
-          edges: parsed.edges,
-        }),
-        createdAt: parsed.createdAt,
-      }
-    } catch {
+
+    const pool = await getPool()
+    const result = await pool.query<{
+      id: string
+      title: string
+      diagram_type: string
+      nodes: Node[]
+      edges: Edge[]
+      created_at: Date
+    }>(
+      `
+        SELECT id, title, diagram_type, nodes, edges, created_at
+        FROM shared_diagrams
+        WHERE id = $1
+        LIMIT 1
+      `,
+      [data.shareId]
+    )
+
+    const row = result.rows[0]
+    if (!row || !Array.isArray(row.nodes) || !Array.isArray(row.edges)) {
       return null
+    }
+
+    return {
+      id: row.id,
+      title: row.title,
+      type: row.diagram_type,
+      payloadJson: JSON.stringify({
+        nodes: row.nodes,
+        edges: row.edges,
+      }),
+      createdAt:
+        row.created_at instanceof Date
+          ? row.created_at.toISOString()
+          : String(row.created_at),
     }
   })
