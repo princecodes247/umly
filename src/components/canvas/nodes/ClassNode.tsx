@@ -452,7 +452,8 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
               classAttributes.map((attr) => (
                 <div
                   key={attr.id}
-                  className="group/member flex items-center justify-between gap-1.5 px-2.5 py-1 text-[11px] font-mono hover:bg-[var(--hover-bg)]/60 transition-colors"
+                  data-row-id={attr.id}
+                  className="group/member relative flex items-center justify-between gap-1.5 px-2.5 py-1 text-[11px] font-mono hover:bg-[var(--hover-bg)]/60 transition-colors"
                   onDoubleClick={(e) => {
                     e.stopPropagation()
                     if (!isLocked) {
@@ -578,6 +579,30 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
                       </button>
                     )}
                   </div>
+                  <Handle
+                    type="target"
+                    position={Position.Left}
+                    id={`row:${attr.id}:left`}
+                    className="!w-2 !h-2 !bg-[var(--primary-btn)] !border !border-[var(--bg-primary)] opacity-0 group-hover/member:opacity-100 hover:!scale-125 transition-all"
+                  />
+                  <Handle
+                    type="source"
+                    position={Position.Left}
+                    id={`row:${attr.id}:left-source`}
+                    className="!w-2 !h-2 opacity-0 !pointer-events-none"
+                  />
+                  <Handle
+                    type="source"
+                    position={Position.Right}
+                    id={`row:${attr.id}:right`}
+                    className="!w-2 !h-2 !bg-[var(--primary-btn)] !border !border-[var(--bg-primary)] opacity-0 group-hover/member:opacity-100 hover:!scale-125 transition-all"
+                  />
+                  <Handle
+                    type="target"
+                    position={Position.Right}
+                    id={`row:${attr.id}:right-target`}
+                    className="!w-2 !h-2 opacity-0 !pointer-events-none"
+                  />
                 </div>
               ))
             )}
@@ -594,7 +619,8 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
                 classMethods.map((method) => (
                   <div
                     key={method.id}
-                    className="group/member flex items-center justify-between gap-1.5 px-2.5 py-1 text-[11px] font-mono hover:bg-[var(--hover-bg)]/60 transition-colors"
+                    data-row-id={method.id}
+                    className="group/member relative flex items-center justify-between gap-1.5 px-2.5 py-1 text-[11px] font-mono hover:bg-[var(--hover-bg)]/60 transition-colors"
                     onDoubleClick={(e) => {
                       e.stopPropagation()
                       if (!isLocked) {
@@ -718,6 +744,30 @@ export const ClassNode = memo(({ id, data, selected }: NodeProps) => {
                         </button>
                       )}
                     </div>
+                    <Handle
+                      type="target"
+                      position={Position.Left}
+                      id={`row:${method.id}:left`}
+                      className="!w-2 !h-2 !bg-[var(--primary-btn)] !border !border-[var(--bg-primary)] opacity-0 group-hover/member:opacity-100 hover:!scale-125 transition-all"
+                    />
+                    <Handle
+                      type="source"
+                      position={Position.Left}
+                      id={`row:${method.id}:left-source`}
+                      className="!w-2 !h-2 opacity-0 !pointer-events-none"
+                    />
+                    <Handle
+                      type="source"
+                      position={Position.Right}
+                      id={`row:${method.id}:right`}
+                      className="!w-2 !h-2 !bg-[var(--primary-btn)] !border !border-[var(--bg-primary)] opacity-0 group-hover/member:opacity-100 hover:!scale-125 transition-all"
+                    />
+                    <Handle
+                      type="target"
+                      position={Position.Right}
+                      id={`row:${method.id}:right-target`}
+                      className="!w-2 !h-2 opacity-0 !pointer-events-none"
+                    />
                   </div>
                 ))
               )}

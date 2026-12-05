@@ -1960,7 +1960,9 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
       end: 'source' | 'target',
       newNodeId: string,
       newHandleId?: string | null,
-      stationaryHandle?: string | null
+      stationaryHandle?: string | null,
+      anchorOffset?: number,
+      rowId?: string | null
     ) => {
       const targetEdge = edges.find((ed) => ed.id === edgeId)
       if (!targetEdge) return
@@ -2017,6 +2019,25 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
           : (targetEdge.targetHandle ||
             toTargetHandleId(stationaryHandle || oldFp?.targetPos))
 
+      const nextDataPatch: Record<string, unknown> = {
+        relationshipType: finalRelType,
+      }
+      if (end === 'source') {
+        if (anchorOffset !== undefined) {
+          nextDataPatch.sourceAnchorOffset = anchorOffset || undefined
+        }
+        if (rowId !== undefined) {
+          nextDataPatch.sourceRowId = rowId || undefined
+        }
+      } else {
+        if (anchorOffset !== undefined) {
+          nextDataPatch.targetAnchorOffset = anchorOffset || undefined
+        }
+        if (rowId !== undefined) {
+          nextDataPatch.targetRowId = rowId || undefined
+        }
+      }
+
       setValidationNotice(null)
       pushSnapshot()
       setEdges((eds) =>
@@ -2030,7 +2051,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
               targetHandle: nextTargetHandle,
               data: {
                 ...ed.data,
-                relationshipType: finalRelType,
+                ...nextDataPatch,
               },
             }
             : ed
@@ -2047,7 +2068,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
               targetHandle: nextTargetHandle,
               data: {
                 ...ed.data,
-                relationshipType: finalRelType,
+                ...nextDataPatch,
               },
             }
             : ed
@@ -2142,6 +2163,15 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
             target: edge.source,
             sourceHandle: toSourceHandleId(edge.targetHandle),
             targetHandle: toTargetHandleId(edge.sourceHandle),
+            data: edge.data
+              ? {
+                  ...edge.data,
+                  sourceAnchorOffset: edge.data.targetAnchorOffset,
+                  targetAnchorOffset: edge.data.sourceAnchorOffset,
+                  sourceRowId: edge.data.targetRowId,
+                  targetRowId: edge.data.sourceRowId,
+                }
+              : edge.data,
           }
 
       pushSnapshot()
@@ -2165,11 +2195,28 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
         newNodeId: string
         newHandleId?: string | null
         stationaryHandle?: string | null
+        anchorOffset?: number
+        rowId?: string | null
       }>
-      const { edgeId, end, newNodeId, newHandleId, stationaryHandle } =
-        customEvent.detail || {}
+      const {
+        edgeId,
+        end,
+        newNodeId,
+        newHandleId,
+        stationaryHandle,
+        anchorOffset,
+        rowId,
+      } = customEvent.detail || {}
       if (!edgeId || !end || !newNodeId) return
-      handleReconnectEdge(edgeId, end, newNodeId, newHandleId, stationaryHandle)
+      handleReconnectEdge(
+        edgeId,
+        end,
+        newNodeId,
+        newHandleId,
+        stationaryHandle,
+        anchorOffset,
+        rowId
+      )
     }
 
     window.addEventListener('duplicate-node', handleDuplicateEvent)
@@ -2241,6 +2288,15 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
             target: edge.source,
             sourceHandle: toSourceHandleId(edge.targetHandle),
             targetHandle: toTargetHandleId(edge.sourceHandle),
+            data: edge.data
+              ? {
+                  ...edge.data,
+                  sourceAnchorOffset: edge.data.targetAnchorOffset,
+                  targetAnchorOffset: edge.data.sourceAnchorOffset,
+                  sourceRowId: edge.data.targetRowId,
+                  targetRowId: edge.data.sourceRowId,
+                }
+              : edge.data,
           }
 
       pushSnapshot()

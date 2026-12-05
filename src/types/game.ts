@@ -108,6 +108,10 @@ export interface UmlEdgeData {
   orthogonalOffset?: number
   curveOffset?: { x: number; y: number }
   waypoints?: Array<{ x: number; y: number }>
+  sourceAnchorOffset?: number
+  targetAnchorOffset?: number
+  sourceRowId?: string
+  targetRowId?: string
   [key: string]: unknown
 }
 

@@ -179,16 +179,91 @@ export function getBorderIntersectionPoint(
   return dy >= 0 ? handles[Position.Bottom] : handles[Position.Top]
 }
 
+export function parseRowIdFromHandle(handleId?: string | null): string | null {
+  if (!handleId || !handleId.startsWith('row:')) return null
+  const parts = handleId.split(':')
+  return parts.length >= 3 && parts[1] ? parts[1] : null
+}
+
 export function parseHandlePosition(
   handleId?: string | null
 ): Position | null {
   if (!handleId || handleId === 'auto') return null
+  if (handleId.startsWith('row:')) {
+    const side = (handleId.split(':')[2] || '').replace(/-source|-target$/, '')
+    if (side === 'left') return Position.Left
+    if (side === 'right') return Position.Right
+    return null
+  }
   const clean = handleId.replace(/-source|-target$/, '')
   if (clean === 'top') return Position.Top
   if (clean === 'right') return Position.Right
   if (clean === 'bottom') return Position.Bottom
   if (clean === 'left') return Position.Left
   return null
+}
+
+/**
+ * Measures the flow-space Y coordinate of an attribute/method row inside a node.
+ * Uses relative DOM ratios so it stays accurate at any canvas zoom level.
+ */
+export function getRowAnchorY(node: Node, rowId: string): number | null {
+  if (typeof document === 'undefined') return null
+  const nodeEl = document.querySelector(
+    `.react-flow__node[data-id="${CSS.escape(node.id)}"]`
+  )
+  if (!nodeEl) return null
+  const rowEl = nodeEl.querySelector(
+    `[data-row-id="${CSS.escape(rowId)}"]`
+  )
+  if (!rowEl) return null
+  const nodeRect = nodeEl.getBoundingClientRect()
+  const rowRect = rowEl.getBoundingClientRect()
+  if (nodeRect.height <= 0 || rowRect.height <= 0) return null
+  const box = getNodeBox(node)
+  const relY = (rowRect.top + rowRect.height / 2 - nodeRect.top) / nodeRect.height
+  const rawY = box.y + relY * box.h
+  return Math.max(box.y + 8, Math.min(box.y + box.h - 8, rawY))
+}
+
+/**
+ * Computes a handle coordinate on `node` at `pos`, shifted by a normalized
+ * `anchorOffset` in `[-0.42, 0.42]` along that side, or pinned to `rowId`.
+ */
+export function getHandlePointAtOffset(
+  node: Node,
+  pos: Position,
+  anchorOffset = 0,
+  rowId?: string | null
+): { x: number; y: number; position: Position } {
+  const handles = getNodeHandles(node)
+  const base = handles[pos]
+  if (!base) return handles[Position.Top]
+
+  const box = getNodeBox(node)
+
+  if (rowId && (pos === Position.Left || pos === Position.Right)) {
+    const rowY = getRowAnchorY(node, rowId)
+    if (rowY !== null) {
+      return { x: base.x, y: rowY, position: pos }
+    }
+  }
+
+  if (
+    node.type !== 'actor' &&
+    Number.isFinite(anchorOffset) &&
+    anchorOffset !== 0
+  ) {
+    const clamped = Math.max(-0.42, Math.min(0.42, anchorOffset))
+    if (pos === Position.Top || pos === Position.Bottom) {
+      return { x: box.cx + clamped * box.w, y: base.y, position: pos }
+    }
+    if (pos === Position.Left || pos === Position.Right) {
+      return { x: base.x, y: box.cy + clamped * box.h, position: pos }
+    }
+  }
+
+  return base
 }
 
 /**
@@ -205,7 +280,13 @@ export function getFloatingEdgeParams(
   targetHandle?: string | null,
   waypoints?: Array<{ x: number; y: number }>,
   lockedTargetPos?: Position | null,
-  lockedSourcePos?: Position | null
+  lockedSourcePos?: Position | null,
+  anchorOptions?: {
+    sourceAnchorOffset?: number
+    targetAnchorOffset?: number
+    sourceRowId?: string | null
+    targetRowId?: string | null
+  }
 ): {
   sx: number
   sy: number
@@ -228,11 +309,10 @@ export function getFloatingEdgeParams(
   const nx = (-dy / len) * parallelOffset
   const ny = (dx / len) * parallelOffset
 
-  const sHandles = getNodeHandles(sourceNode)
-  const tHandles = getNodeHandles(targetNode)
-
   const sPos = parseHandlePosition(sourceHandle) || lockedSourcePos || null
   const tPos = parseHandlePosition(targetHandle) || lockedTargetPos || null
+  const sRowId = anchorOptions?.sourceRowId ?? parseRowIdFromHandle(sourceHandle)
+  const tRowId = anchorOptions?.targetRowId ?? parseRowIdFromHandle(targetHandle)
 
   const sTargetPt =
     waypoints && waypoints.length > 0
@@ -244,15 +324,23 @@ export function getFloatingEdgeParams(
       ? waypoints[waypoints.length - 1]
       : { x: sAnchorX + nx, y: sAnchorY + ny }
 
-  const sIntersect =
-    sPos && sHandles[sPos]
-      ? sHandles[sPos]
-      : getBorderIntersectionPoint(sourceNode, sTargetPt)
+  const sBasePos =
+    sPos ?? getBorderIntersectionPoint(sourceNode, sTargetPt).position
+  const tBasePos =
+    tPos ?? getBorderIntersectionPoint(targetNode, tSourcePt).position
 
-  const tIntersect =
-    tPos && tHandles[tPos]
-      ? tHandles[tPos]
-      : getBorderIntersectionPoint(targetNode, tSourcePt)
+  const sIntersect = getHandlePointAtOffset(
+    sourceNode,
+    sBasePos,
+    anchorOptions?.sourceAnchorOffset ?? 0,
+    sRowId
+  )
+  const tIntersect = getHandlePointAtOffset(
+    targetNode,
+    tBasePos,
+    anchorOptions?.targetAnchorOffset ?? 0,
+    tRowId
+  )
 
   return {
     sx: sIntersect.x,
@@ -270,6 +358,14 @@ export function getFloatingEdgeParams(
  */
 export function toSourceHandleId(handleId?: string | null): string | undefined {
   if (!handleId) return undefined
+  if (handleId.startsWith('row:')) {
+    const parts = handleId.split(':')
+    const rowId = parts[1]
+    const side = (parts[2] || '').replace(/-source|-target$/, '')
+    if (side === 'left') return `row:${rowId}:left-source`
+    if (side === 'right') return `row:${rowId}:right`
+    return undefined
+  }
   switch (handleId) {
     case 'top':
     case 'top-source':
@@ -294,6 +390,14 @@ export function toSourceHandleId(handleId?: string | null): string | undefined {
  */
 export function toTargetHandleId(handleId?: string | null): string | undefined {
   if (!handleId) return undefined
+  if (handleId.startsWith('row:')) {
+    const parts = handleId.split(':')
+    const rowId = parts[1]
+    const side = (parts[2] || '').replace(/-source|-target$/, '')
+    if (side === 'left') return `row:${rowId}:left`
+    if (side === 'right') return `row:${rowId}:right-target`
+    return undefined
+  }
   switch (handleId) {
     case 'top':
     case 'top-source':

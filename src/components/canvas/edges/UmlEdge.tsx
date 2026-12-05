@@ -20,7 +20,9 @@ import {
   getBorderIntersectionPoint,
   getNodeBox,
   getNodeHandles,
+  getHandlePointAtOffset,
   parseHandlePosition,
+  parseRowIdFromHandle,
 } from '../../../lib/floatingEdges'
 import {
   getOrthogonalPoints,
@@ -72,6 +74,8 @@ export const UmlEdge = memo(
       y: number
       hoveredNodeId: string | null
       hoveredHandleId: string | null
+      hoveredAnchorOffset?: number
+      hoveredRowId?: string | null
     } | null>(null)
     const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -122,6 +126,18 @@ export const UmlEdge = memo(
     const rawWaypoints = data?.waypoints
     const orthogonalOffset = data?.orthogonalOffset
     const curveOffset = data?.curveOffset
+    const sourceAnchorOffset =
+      typeof data?.sourceAnchorOffset === 'number' ? data.sourceAnchorOffset : 0
+    const targetAnchorOffset =
+      typeof data?.targetAnchorOffset === 'number' ? data.targetAnchorOffset : 0
+    const sourceRowId =
+      typeof data?.sourceRowId === 'string'
+        ? data.sourceRowId
+        : parseRowIdFromHandle(sourceHandleId)
+    const targetRowId =
+      typeof data?.targetRowId === 'string'
+        ? data.targetRowId
+        : parseRowIdFromHandle(targetHandleId)
     const hasManualOverride =
       (routingStyle === 'orthogonal' &&
         ((rawWaypoints && rawWaypoints.length > 0) ||
@@ -153,20 +169,29 @@ export const UmlEdge = memo(
               targetHandleId || establishedTargetPosRef.current,
               rawWaypoints,
               establishedTargetPosRef.current,
-              null
+              null,
+              {
+                sourceAnchorOffset: draggingEnd.hoveredAnchorOffset ?? 0,
+                targetAnchorOffset,
+                sourceRowId: draggingEnd.hoveredRowId ?? null,
+                targetRowId,
+              }
             )
           }
           const tPosToUse =
             parseHandlePosition(targetHandleId) ||
             establishedTargetPosRef.current
-          const tHandles = getNodeHandles(targetNode)
-          const tInt =
-            tPosToUse && tHandles[tPosToUse]
-              ? tHandles[tPosToUse]
-              : getBorderIntersectionPoint(targetNode, {
-                  x: draggingEnd.x,
-                  y: draggingEnd.y,
-                })
+          const tInt = tPosToUse
+            ? getHandlePointAtOffset(
+                targetNode,
+                tPosToUse,
+                targetAnchorOffset,
+                targetRowId
+              )
+            : getBorderIntersectionPoint(targetNode, {
+                x: draggingEnd.x,
+                y: draggingEnd.y,
+              })
           return {
             sx: draggingEnd.x,
             sy: draggingEnd.y,
@@ -185,20 +210,29 @@ export const UmlEdge = memo(
               draggingEnd.hoveredHandleId,
               rawWaypoints,
               null,
-              establishedSourcePosRef.current
+              establishedSourcePosRef.current,
+              {
+                sourceAnchorOffset,
+                targetAnchorOffset: draggingEnd.hoveredAnchorOffset ?? 0,
+                sourceRowId,
+                targetRowId: draggingEnd.hoveredRowId ?? null,
+              }
             )
           }
           const sPosToUse =
             parseHandlePosition(sourceHandleId) ||
             establishedSourcePosRef.current
-          const sHandles = getNodeHandles(sourceNode)
-          const sInt =
-            sPosToUse && sHandles[sPosToUse]
-              ? sHandles[sPosToUse]
-              : getBorderIntersectionPoint(sourceNode, {
-                  x: draggingEnd.x,
-                  y: draggingEnd.y,
-                })
+          const sInt = sPosToUse
+            ? getHandlePointAtOffset(
+                sourceNode,
+                sPosToUse,
+                sourceAnchorOffset,
+                sourceRowId
+              )
+            : getBorderIntersectionPoint(sourceNode, {
+                x: draggingEnd.x,
+                y: draggingEnd.y,
+              })
           return {
             sx: sInt.x,
             sy: sInt.y,
@@ -258,7 +292,13 @@ export const UmlEdge = memo(
           targetHandleId,
           rawWaypoints,
           lockedTargetPos,
-          lockedSourcePos
+          lockedSourcePos,
+          {
+            sourceAnchorOffset,
+            targetAnchorOffset,
+            sourceRowId,
+            targetRowId,
+          }
         )
 
         establishedSourcePosRef.current = params.sourcePos
@@ -294,6 +334,10 @@ export const UmlEdge = memo(
       sourcePosition,
       targetPosition,
       rawWaypoints,
+      sourceAnchorOffset,
+      targetAnchorOffset,
+      sourceRowId,
+      targetRowId,
     ])
 
     // Compute full curve points & segments
@@ -964,6 +1008,10 @@ export const UmlEdge = memo(
           delete nextData.orthogonalOffset
           delete nextData.curveOffset
           delete nextData.waypoints
+          delete nextData.sourceAnchorOffset
+          delete nextData.targetAnchorOffset
+          delete nextData.sourceRowId
+          delete nextData.targetRowId
           return {
             ...edge,
             data: nextData,
@@ -991,56 +1039,158 @@ export const UmlEdge = memo(
       const findTargetHandleAt = (
         flowX: number,
         flowY: number
-      ): { nodeId: string; handleId: string } | null => {
+      ): {
+        nodeId: string
+        handleId: string
+        anchorOffset: number
+        rowId: string | null
+      } | null => {
         const fixedNodeId = end === 'source' ? target : source
-        let closest: { nodeId: string; handleId: string; dist: number } | null = null
 
+        // 1. Check row-level anchors on ERD / Class nodes first
         for (const n of nodes) {
-          if (n.type === 'boundary' || n.hidden || n.id === fixedNodeId) {
+          if (
+            n.hidden ||
+            n.id === fixedNodeId ||
+            (n.type !== 'erEntity' && n.type !== 'umlClass')
+          ) {
             continue
           }
-          const handles = getNodeHandles(n)
-          for (const pos of [Position.Top, Position.Right, Position.Bottom, Position.Left]) {
-            const h = handles[pos]
-            if (!h) continue
-            const dist = Math.hypot(flowX - h.x, flowY - h.y)
-            if (!closest || dist < closest.dist) {
-              closest = { nodeId: n.id, handleId: pos, dist }
+          const box = getNodeBox(n)
+          if (
+            flowX >= box.x - 22 &&
+            flowX <= box.x + box.w + 22 &&
+            flowY >= box.y &&
+            flowY <= box.y + box.h
+          ) {
+            const nodeEl = document.querySelector(
+              `.react-flow__node[data-id="${CSS.escape(n.id)}"]`
+            )
+            if (nodeEl) {
+              const nodeRect = nodeEl.getBoundingClientRect()
+              if (nodeRect.height > 0) {
+                const rowEls = nodeEl.querySelectorAll('[data-row-id]')
+                for (const rowEl of rowEls) {
+                  const rowId = rowEl.getAttribute('data-row-id')
+                  if (!rowId) continue
+                  const rowRect = rowEl.getBoundingClientRect()
+                  const topFlow =
+                    box.y + ((rowRect.top - nodeRect.top) / nodeRect.height) * box.h
+                  const bottomFlow =
+                    box.y +
+                    ((rowRect.bottom - nodeRect.top) / nodeRect.height) * box.h
+                  if (flowY >= topFlow - 2 && flowY <= bottomFlow + 2) {
+                    const side = flowX < box.cx ? Position.Left : Position.Right
+                    return {
+                      nodeId: n.id,
+                      handleId: side,
+                      anchorOffset: 0,
+                      rowId,
+                    }
+                  }
+                }
+              }
             }
           }
         }
 
-        // Snap threshold: if within 42px of any node handle, snap directly to it
-        if (closest && closest.dist <= 42) {
-          return { nodeId: closest.nodeId, handleId: closest.handleId }
-        }
+        // 2. Project onto the nearest border point of any node within snap range
+        let best: {
+          nodeId: string
+          handleId: string
+          anchorOffset: number
+          dist: number
+        } | null = null
 
-        // If pointer is inside the node's bounding box + 16px padding, snap to nearest handle on that node
         for (const n of nodes) {
           if (n.type === 'boundary' || n.hidden || n.id === fixedNodeId) {
             continue
           }
           const box = getNodeBox(n)
-          const pad = 16
-          if (
+          const pad = 24
+          const inRange =
             flowX >= box.x - pad &&
             flowX <= box.x + box.w + pad &&
             flowY >= box.y - pad &&
             flowY <= box.y + box.h + pad
-          ) {
+
+          if (!inRange) continue
+
+          if (n.type === 'actor') {
             const handles = getNodeHandles(n)
-            let bestPos = Position.Top
-            let bestD = Infinity
-            for (const pos of [Position.Top, Position.Right, Position.Bottom, Position.Left]) {
+            for (const pos of [
+              Position.Top,
+              Position.Right,
+              Position.Bottom,
+              Position.Left,
+            ]) {
               const h = handles[pos]
               if (!h) continue
-              const d = Math.hypot(flowX - h.x, flowY - h.y)
-              if (d < bestD) {
-                bestD = d
-                bestPos = pos
+              const dist = Math.hypot(flowX - h.x, flowY - h.y)
+              if (!best || dist < best.dist) {
+                best = { nodeId: n.id, handleId: pos, anchorOffset: 0, dist }
               }
             }
-            return { nodeId: n.id, handleId: bestPos }
+            continue
+          }
+
+          const clampedX = Math.max(box.x, Math.min(box.x + box.w, flowX))
+          const clampedY = Math.max(box.y, Math.min(box.y + box.h, flowY))
+
+          const candidates: Array<{
+            pos: Position
+            px: number
+            py: number
+            rawOffset: number
+          }> = [
+            {
+              pos: Position.Top,
+              px: clampedX,
+              py: box.y,
+              rawOffset: (clampedX - box.cx) / Math.max(box.w, 1),
+            },
+            {
+              pos: Position.Bottom,
+              px: clampedX,
+              py: box.y + box.h,
+              rawOffset: (clampedX - box.cx) / Math.max(box.w, 1),
+            },
+            {
+              pos: Position.Left,
+              px: box.x,
+              py: clampedY,
+              rawOffset: (clampedY - box.cy) / Math.max(box.h, 1),
+            },
+            {
+              pos: Position.Right,
+              px: box.x + box.w,
+              py: clampedY,
+              rawOffset: (clampedY - box.cy) / Math.max(box.h, 1),
+            },
+          ]
+
+          for (const c of candidates) {
+            const dist = Math.hypot(flowX - c.px, flowY - c.py)
+            const clampedOffset = Math.max(-0.42, Math.min(0.42, c.rawOffset))
+            const snappedOffset =
+              Math.abs(clampedOffset) < 0.06 ? 0 : Number(clampedOffset.toFixed(3))
+            if (!best || dist < best.dist) {
+              best = {
+                nodeId: n.id,
+                handleId: c.pos,
+                anchorOffset: snappedOffset,
+                dist,
+              }
+            }
+          }
+        }
+
+        if (best) {
+          return {
+            nodeId: best.nodeId,
+            handleId: best.handleId,
+            anchorOffset: best.anchorOffset,
+            rowId: null,
           }
         }
 
@@ -1059,6 +1209,8 @@ export const UmlEdge = memo(
         y: initialFlow.y,
         hoveredNodeId: latestTarget?.nodeId ?? null,
         hoveredHandleId: latestTarget?.handleId ?? null,
+        hoveredAnchorOffset: latestTarget?.anchorOffset ?? 0,
+        hoveredRowId: latestTarget?.rowId ?? null,
       })
 
       const onPointerMove = (ev: PointerEvent) => {
@@ -1073,6 +1225,8 @@ export const UmlEdge = memo(
           y: pt.y,
           hoveredNodeId: latestTarget?.nodeId ?? null,
           hoveredHandleId: latestTarget?.handleId ?? null,
+          hoveredAnchorOffset: latestTarget?.anchorOffset ?? 0,
+          hoveredRowId: latestTarget?.rowId ?? null,
         })
       }
 
@@ -1086,12 +1240,24 @@ export const UmlEdge = memo(
         const previousHandleClean = previousHandleId
           ? previousHandleId.replace(/-source|-target$/, '')
           : null
+        const previousOffset =
+          end === 'source' ? sourceAnchorOffset : targetAnchorOffset
+        const previousRowId = end === 'source' ? sourceRowId : targetRowId
 
         if (latestTarget) {
           const hasNodeChanged = latestTarget.nodeId !== previousNodeId
           const hasHandleChanged =
             latestTarget.handleId !== previousHandleClean
-          if (hasNodeChanged || hasHandleChanged) {
+          const hasOffsetChanged =
+            Math.abs((latestTarget.anchorOffset ?? 0) - previousOffset) > 0.001
+          const hasRowChanged =
+            (latestTarget.rowId ?? null) !== (previousRowId ?? null)
+          if (
+            hasNodeChanged ||
+            hasHandleChanged ||
+            hasOffsetChanged ||
+            hasRowChanged
+          ) {
             const stationaryHandle =
               end === 'source'
                 ? parseHandlePosition(targetHandleId) ||
@@ -1106,6 +1272,8 @@ export const UmlEdge = memo(
                   newNodeId: latestTarget.nodeId,
                   newHandleId: latestTarget.handleId,
                   stationaryHandle,
+                  anchorOffset: latestTarget.anchorOffset ?? 0,
+                  rowId: latestTarget.rowId ?? null,
                 },
               })
             )
@@ -1262,42 +1430,36 @@ export const UmlEdge = memo(
           </path>
         )}
 
+        {/* Visual snap indicator shown when hovering over a node/border/row during endpoint dragging */}
+        {draggingEnd?.hoveredNodeId &&
+          (() => {
+            const hNode = nodes.find((n) => n.id === draggingEnd.hoveredNodeId)
+            if (!hNode || !draggingEnd.hoveredHandleId) return null
+            const snapPt = getHandlePointAtOffset(
+              hNode,
+              draggingEnd.hoveredHandleId as Position,
+              draggingEnd.hoveredAnchorOffset ?? 0,
+              draggingEnd.hoveredRowId ?? null
+            )
+            return (
+              <EdgeLabelRenderer>
+                <div
+                  style={{
+                    position: 'absolute',
+                    transform: `translate(-50%, -50%) translate(${snapPt.x}px, ${snapPt.y}px)`,
+                    pointerEvents: 'none',
+                    zIndex: 100001,
+                  }}
+                >
+                  <div className="w-4 h-4 rounded-full bg-[var(--primary-btn)] ring-4 ring-[var(--primary-btn)]/35 shadow-sm scale-110" />
+                </div>
+              </EdgeLabelRenderer>
+            )
+          })()}
+
         {/* Interactive draggable endpoint handles on both ends rendered via EdgeLabelRenderer on top of nodes */}
         {showActions && (
           <EdgeLabelRenderer>
-            {/* Visual handle snap indicators shown when hovering over a node during endpoint dragging */}
-            {draggingEnd?.hoveredNodeId && (() => {
-              const hNode = nodes.find((n) => n.id === draggingEnd.hoveredNodeId)
-              if (!hNode) return null
-              const hHandles = getNodeHandles(hNode)
-              return (
-                <>
-                  {[Position.Top, Position.Right, Position.Bottom, Position.Left].map((pos) => {
-                    const h = hHandles[pos]
-                    if (!h) return null
-                    const isSnapped = draggingEnd.hoveredHandleId === pos
-                    return (
-                      <div
-                        key={`snap-port-${pos}`}
-                        style={{
-                          position: 'absolute',
-                          transform: `translate(-50%, -50%) translate(${h.x}px, ${h.y}px)`,
-                          pointerEvents: 'none',
-                          zIndex: 100001,
-                        }}
-                      >
-                        <div
-                          className={`rounded-full transition-all duration-150 ${isSnapped
-                            ? 'w-4 h-4 bg-[var(--primary-btn)] ring-4 ring-[var(--primary-btn)]/35 shadow-sm scale-110'
-                            : 'w-2.5 h-2.5 bg-[var(--bg-primary)] border-2 border-[var(--primary-btn)]/60 opacity-60'
-                            }`}
-                        />
-                      </div>
-                    )
-                  })}
-                </>
-              )
-            })()}
 
             <div
               style={{

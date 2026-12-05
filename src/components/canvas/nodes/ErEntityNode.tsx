@@ -547,6 +547,7 @@ export const ErEntityNode = memo(({ id, data, selected }: NodeProps) => {
                 return (
                 <div
                   key={attr.id}
+                  data-row-id={attr.id}
                   ref={(el) => {
                     if (el) attrRowRefs.current.set(attr.id, el)
                     else attrRowRefs.current.delete(attr.id)
@@ -558,7 +559,7 @@ export const ErEntityNode = memo(({ id, data, selected }: NodeProps) => {
                         ? 'inset 0 -2px 0 0 var(--primary-btn)'
                         : undefined,
                   }}
-                  className={`group/attr flex items-center justify-between gap-1.5 px-2.5 py-1 text-[11px] hover:bg-[var(--hover-bg)]/60 transition-colors ${
+                  className={`group/attr relative flex items-center justify-between gap-1.5 px-2.5 py-1 text-[11px] hover:bg-[var(--hover-bg)]/60 transition-colors ${
                     isDraggingThis ? 'opacity-45 bg-[var(--hover-bg)]' : ''
                   }`}
                   onDoubleClick={(e) => {
@@ -669,6 +670,30 @@ export const ErEntityNode = memo(({ id, data, selected }: NodeProps) => {
                       </div>
                     )}
                   </div>
+                  <Handle
+                    type="target"
+                    position={Position.Left}
+                    id={`row:${attr.id}:left`}
+                    className="!w-2 !h-2 !bg-[var(--primary-btn)] !border !border-[var(--bg-primary)] opacity-0 group-hover/attr:opacity-100 hover:!scale-125 transition-all"
+                  />
+                  <Handle
+                    type="source"
+                    position={Position.Left}
+                    id={`row:${attr.id}:left-source`}
+                    className="!w-2 !h-2 opacity-0 !pointer-events-none"
+                  />
+                  <Handle
+                    type="source"
+                    position={Position.Right}
+                    id={`row:${attr.id}:right`}
+                    className="!w-2 !h-2 !bg-[var(--primary-btn)] !border !border-[var(--bg-primary)] opacity-0 group-hover/attr:opacity-100 hover:!scale-125 transition-all"
+                  />
+                  <Handle
+                    type="target"
+                    position={Position.Right}
+                    id={`row:${attr.id}:right-target`}
+                    className="!w-2 !h-2 opacity-0 !pointer-events-none"
+                  />
                 </div>
                 )
               })
