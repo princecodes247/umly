@@ -115,11 +115,12 @@ export function pointsToSmoothCurve(
   else if (sourcePos === Position.Bottom) tStart = { x: 0, y: 1 }
   else if (sourcePos === Position.Top) tStart = { x: 0, y: -1 }
 
+  // Incoming travel direction into the target port (opposite of port outward normal)
   let tEnd: Point | null = null
-  if (targetPos === Position.Right) tEnd = { x: 1, y: 0 }
-  else if (targetPos === Position.Left) tEnd = { x: -1, y: 0 }
-  else if (targetPos === Position.Bottom) tEnd = { x: 0, y: 1 }
-  else if (targetPos === Position.Top) tEnd = { x: 0, y: -1 }
+  if (targetPos === Position.Right) tEnd = { x: -1, y: 0 }
+  else if (targetPos === Position.Left) tEnd = { x: 1, y: 0 }
+  else if (targetPos === Position.Bottom) tEnd = { x: 0, y: -1 }
+  else if (targetPos === Position.Top) tEnd = { x: 0, y: 1 }
 
   if (n === 3) {
     const p0 = points[0]
