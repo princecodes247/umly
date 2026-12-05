@@ -18,6 +18,7 @@ import {
   History,
   RotateCcw,
   Plus,
+  Share2,
 } from 'lucide-react'
 import type { DiagramSnapshot } from '../../lib/diagramStorage'
 import ThemeToggle from '../ThemeToggle'
@@ -47,6 +48,8 @@ interface StudioToolbarProps {
   onCopyPlantUml?: () => void
   onCopyMermaid?: () => void
   onCopyImageToClipboard?: () => void
+  onShareLink?: () => void
+  isSharing?: boolean
   isSaved?: boolean
   snapshots?: DiagramSnapshot[]
   onSaveSnapshot?: (label?: string) => void
@@ -69,6 +72,8 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   onCopyPlantUml,
   onCopyMermaid,
   onCopyImageToClipboard,
+  onShareLink,
+  isSharing = false,
   isSaved = true,
   snapshots = [],
   onSaveSnapshot,
@@ -352,6 +357,21 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
           </div>
 
           <div className="h-4 w-px bg-[var(--border-subtle)] mx-0.5" />
+
+          {onShareLink && (
+            <button
+              type="button"
+              onClick={onShareLink}
+              disabled={isSharing}
+              title="Create & copy shareable link"
+              className="py-1.5 px-3 rounded-full text-xs font-medium flex items-center gap-1.5 bg-[var(--bg-secondary)] hover:bg-[var(--hover-bg)] text-[var(--text-primary)] border border-[var(--border-default)] transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">
+                {isSharing ? 'Sharing…' : 'Share'}
+              </span>
+            </button>
+          )}
 
           {/* Export Dropdown */}
           <div ref={exportMenuRef} className="relative">

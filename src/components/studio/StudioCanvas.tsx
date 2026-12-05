@@ -82,6 +82,7 @@ import {
   type DiagramSnapshot,
   type DiagramType,
 } from '../../lib/diagramStorage'
+import { createShareFn } from '../../lib/shareServer'
 import {
   getAllowedRelationshipTypes,
   inferRelationshipType,
@@ -224,6 +225,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
   const [snapToGrid, setSnapToGrid] = useState(false)
   const [snapObjects, setSnapObjects] = useState(true)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [isSharing, setIsSharing] = useState(false)
   const contextMenuTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastContextMenuCloseAtRef = useRef(0)
 
@@ -2492,6 +2494,33 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
   }, [reactFlowInstance])
 
   // Exports
+  const handleShareLink = useCallback(async () => {
+    if (isSharing) return
+    setIsSharing(true)
+    try {
+      const { id } = await createShareFn({
+        data: {
+          title,
+          type: diagramType,
+          payloadJson: JSON.stringify({ nodes, edges }),
+        },
+      })
+      const shareUrl = `${window.location.origin}/s/${id}`
+      try {
+        await navigator.clipboard.writeText(shareUrl)
+        showToast('Share link copied to clipboard')
+      } catch {
+        showToast(`Share link ready: /s/${id}`)
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Failed to create share link'
+      )
+    } finally {
+      setIsSharing(false)
+    }
+  }, [isSharing, title, diagramType, nodes, edges, showToast])
+
   const handleExportPng = useCallback(async () => {
     if (!canvasRef.current) return
     const safeTitle = title.toLowerCase().replace(/[^a-z0-9]+/g, '-')
@@ -2926,6 +2955,8 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
           canRedo={canRedo}
           onClearCanvas={handleClearCanvas}
           onLoadTemplate={handleLoadTemplate}
+          onShareLink={handleShareLink}
+          isSharing={isSharing}
           onExportPng={handleExportPng}
           onCopyImageToClipboard={handleCopyPngClipboard}
           onExportSvg={handleExportSvg}

@@ -16,6 +16,7 @@ import { Route as PuzzlesRouteImport } from './routes/puzzles'
 import { Route as WorkspaceRouteImport } from './routes/workspace'
 import { Route as CaseStudyCaseStudyIdRouteImport } from './routes/case-study.$caseStudyId'
 import { Route as PlayLevelIdRouteImport } from './routes/play.$levelId'
+import { Route as SShareIdRouteImport } from './routes/s.$shareId'
 import { Route as StudioIndexRouteImport } from './routes/studio.index'
 import { Route as StudioDiagramIdRouteImport } from './routes/studio.$diagramId'
 
@@ -54,6 +55,11 @@ const PlayLevelIdRoute = PlayLevelIdRouteImport.update({
   path: '/play/$levelId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SShareIdRoute = SShareIdRouteImport.update({
+  id: '/s/$shareId',
+  path: '/s/$shareId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StudioIndexRoute = StudioIndexRouteImport.update({
   id: '/studio/',
   path: '/studio/',
@@ -73,6 +79,7 @@ export interface FileRoutesByFullPath {
   '/workspace': typeof WorkspaceRoute
   '/case-study/$caseStudyId': typeof CaseStudyCaseStudyIdRoute
   '/play/$levelId': typeof PlayLevelIdRoute
+  '/s/$shareId': typeof SShareIdRoute
   '/studio/$diagramId': typeof StudioDiagramIdRoute
   '/studio/': typeof StudioIndexRoute
 }
@@ -84,6 +91,7 @@ export interface FileRoutesByTo {
   '/workspace': typeof WorkspaceRoute
   '/case-study/$caseStudyId': typeof CaseStudyCaseStudyIdRoute
   '/play/$levelId': typeof PlayLevelIdRoute
+  '/s/$shareId': typeof SShareIdRoute
   '/studio/$diagramId': typeof StudioDiagramIdRoute
   '/studio': typeof StudioIndexRoute
 }
@@ -96,6 +104,7 @@ export interface FileRoutesById {
   '/workspace': typeof WorkspaceRoute
   '/case-study/$caseStudyId': typeof CaseStudyCaseStudyIdRoute
   '/play/$levelId': typeof PlayLevelIdRoute
+  '/s/$shareId': typeof SShareIdRoute
   '/studio/$diagramId': typeof StudioDiagramIdRoute
   '/studio/': typeof StudioIndexRoute
 }
@@ -109,6 +118,7 @@ export interface FileRouteTypes {
     | '/workspace'
     | '/case-study/$caseStudyId'
     | '/play/$levelId'
+    | '/s/$shareId'
     | '/studio/$diagramId'
     | '/studio/'
   fileRoutesByTo: FileRoutesByTo
@@ -120,6 +130,7 @@ export interface FileRouteTypes {
     | '/workspace'
     | '/case-study/$caseStudyId'
     | '/play/$levelId'
+    | '/s/$shareId'
     | '/studio/$diagramId'
     | '/studio'
   id:
@@ -131,6 +142,7 @@ export interface FileRouteTypes {
     | '/workspace'
     | '/case-study/$caseStudyId'
     | '/play/$levelId'
+    | '/s/$shareId'
     | '/studio/$diagramId'
     | '/studio/'
   fileRoutesById: FileRoutesById
@@ -143,6 +155,7 @@ export interface RootRouteChildren {
   WorkspaceRoute: typeof WorkspaceRoute
   CaseStudyCaseStudyIdRoute: typeof CaseStudyCaseStudyIdRoute
   PlayLevelIdRoute: typeof PlayLevelIdRoute
+  SShareIdRoute: typeof SShareIdRoute
   StudioDiagramIdRoute: typeof StudioDiagramIdRoute
   StudioIndexRoute: typeof StudioIndexRoute
 }
@@ -198,6 +211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlayLevelIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/s/$shareId': {
+      id: '/s/$shareId'
+      path: '/s/$shareId'
+      fullPath: '/s/$shareId'
+      preLoaderRoute: typeof SShareIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/studio/': {
       id: '/studio/'
       path: '/studio'
@@ -223,6 +243,7 @@ const rootRouteChildren: RootRouteChildren = {
   WorkspaceRoute: WorkspaceRoute,
   CaseStudyCaseStudyIdRoute: CaseStudyCaseStudyIdRoute,
   PlayLevelIdRoute: PlayLevelIdRoute,
+  SShareIdRoute: SShareIdRoute,
   StudioDiagramIdRoute: StudioDiagramIdRoute,
   StudioIndexRoute: StudioIndexRoute,
 }
