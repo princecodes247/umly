@@ -50,7 +50,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   const routerState = useRouterState()
   const isLandingPage = routerState.location.pathname === '/'
   const isPlayPage = routerState.location.pathname.startsWith('/play')
-  const isStudioPage = routerState.location.pathname.startsWith('/studio')
+  const isStudioPage =
+    routerState.location.pathname.startsWith('/studio') ||
+    routerState.location.pathname.startsWith('/s/')
 
   const isFullViewportPage = isPlayPage || isStudioPage
 

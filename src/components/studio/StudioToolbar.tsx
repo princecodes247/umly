@@ -50,6 +50,7 @@ interface StudioToolbarProps {
   onCopyImageToClipboard?: () => void
   onShareLink?: () => void
   isSharing?: boolean
+  onSaveCopyToWorkspace?: () => void
   isSaved?: boolean
   snapshots?: DiagramSnapshot[]
   onSaveSnapshot?: (label?: string) => void
@@ -74,6 +75,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   onCopyImageToClipboard,
   onShareLink,
   isSharing = false,
+  onSaveCopyToWorkspace,
   isSaved = true,
   snapshots = [],
   onSaveSnapshot,
@@ -357,6 +359,18 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
           </div>
 
           <div className="h-4 w-px bg-[var(--border-subtle)] mx-0.5" />
+
+          {onSaveCopyToWorkspace && (
+            <button
+              type="button"
+              onClick={onSaveCopyToWorkspace}
+              title="Save a copy of this shared diagram to your local workspace"
+              className="py-1.5 px-3 rounded-full text-xs font-semibold flex items-center gap-1.5 bg-[var(--primary-btn)] text-white hover:opacity-90 transition-opacity shadow-xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Save Copy</span>
+            </button>
+          )}
 
           {onShareLink && (
             <button

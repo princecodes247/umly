@@ -165,6 +165,7 @@ export interface StudioCanvasPuzzleProps {
   collapseInspectorByDefault?: boolean
   emptyStateHint?: React.ReactNode
   highlightedNodeIds?: string[]
+  onSaveCopyToWorkspace?: () => void
 }
 
 interface StudioCanvasProps {
@@ -2957,6 +2958,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
           onLoadTemplate={handleLoadTemplate}
           onShareLink={handleShareLink}
           isSharing={isSharing}
+          onSaveCopyToWorkspace={puzzle?.onSaveCopyToWorkspace}
           onExportPng={handleExportPng}
           onCopyImageToClipboard={handleCopyPngClipboard}
           onExportSvg={handleExportSvg}
