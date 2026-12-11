@@ -432,6 +432,7 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
     delete nextData.sourceAnchorOffset
     delete nextData.targetAnchorOffset
     delete nextData.labelT
+    delete nextData.labelLocked
     delete nextData.labelOffset
 
     const sOff = sourceOffsets.get(edge.id)

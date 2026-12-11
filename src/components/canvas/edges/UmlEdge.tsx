@@ -396,9 +396,10 @@ export const UmlEdge = memo(
     }, [routingStyle, orthogonalPoints])
 
     const labelT =
-      typeof data?.labelT === 'number' && data.labelT > 0.1 && data.labelT < 0.9
+      typeof data?.labelT === 'number' && data.labelT >= 0.1 && data.labelT <= 0.9
         ? data.labelT
         : 0.5
+    const isLabelLocked = Boolean(data?.labelLocked)
 
     const [edgePath, labelX, labelY, guideLinePath] = useMemo(() => {
       const getPolylinePointAt = (
@@ -454,6 +455,51 @@ export const UmlEdge = memo(
           targetY: ty,
           targetPosition: targetPos,
         })
+        if (labelT !== 0.5) {
+          const dist = Math.hypot(tx - sx, ty - sy)
+          const c = Math.max(24, dist * 0.35)
+          const cp1 = {
+            x:
+              sourcePos === Position.Right
+                ? sx + c
+                : sourcePos === Position.Left
+                  ? sx - c
+                  : sx,
+            y:
+              sourcePos === Position.Bottom
+                ? sy + c
+                : sourcePos === Position.Top
+                  ? sy - c
+                  : sy,
+          }
+          const cp2 = {
+            x:
+              targetPos === Position.Right
+                ? tx + c
+                : targetPos === Position.Left
+                  ? tx - c
+                  : tx,
+            y:
+              targetPos === Position.Bottom
+                ? ty + c
+                : targetPos === Position.Top
+                  ? ty - c
+                  : ty,
+          }
+          const u = 1 - labelT
+          return [
+            path,
+            u * u * u * sx +
+              3 * u * u * labelT * cp1.x +
+              3 * u * labelT * labelT * cp2.x +
+              labelT * labelT * labelT * tx,
+            u * u * u * sy +
+              3 * u * u * labelT * cp1.y +
+              3 * u * labelT * labelT * cp2.y +
+              labelT * labelT * labelT * ty,
+            null,
+          ]
+        }
         return [path, lx, ly, null]
       }
       const [path, lx, ly] = getStraightPath({
@@ -598,6 +644,9 @@ export const UmlEdge = memo(
     // away from node borders/endpoints, and with minimal overlap against nodes and other labels.
     const { resolvedX, resolvedY } = useMemo(() => {
       if (!hasVisibleLabel) {
+        return { resolvedX: labelX, resolvedY: labelY }
+      }
+      if (isLabelLocked) {
         return { resolvedX: labelX, resolvedY: labelY }
       }
 
@@ -873,6 +922,7 @@ export const UmlEdge = memo(
       labelX,
       labelY,
       labelT,
+      isLabelLocked,
       nodes,
       edges,
       id,
@@ -1231,12 +1281,182 @@ export const UmlEdge = memo(
           delete nextData.targetAnchorOffset
           delete nextData.sourceRowId
           delete nextData.targetRowId
+          delete nextData.labelT
+          delete nextData.labelLocked
           return {
             ...edge,
             data: nextData,
           }
         })
       )
+    }
+
+    const suppressLabelClickRef = useRef(false)
+
+    const handleResetLabelPosition = (e: React.MouseEvent) => {
+      e.stopPropagation()
+      setEdges((eds) =>
+        eds.map((edge) => {
+          if (edge.id !== id) return edge
+          const nextData = { ...edge.data }
+          delete nextData.labelT
+          delete nextData.labelLocked
+          return { ...edge, data: nextData }
+        })
+      )
+    }
+
+    const handleStartLabelDrag = (e: React.PointerEvent) => {
+      if (e.button !== 0 || isMultiSelectActive) return
+      e.stopPropagation()
+
+      const startX = e.clientX
+      const startY = e.clientY
+      let hasMoved = false
+
+      // Build sampled polyline representing the current edge path
+      const getSampledPath = (): Array<{ x: number; y: number }> => {
+        if (routingStyle === 'orthogonal' && orthogonalPoints.length >= 2) {
+          return orthogonalPoints
+        }
+        if (routingStyle === 'bezier' && curvePoints.length > 2) {
+          return curvePoints
+        }
+        if (routingStyle === 'bezier') {
+          const dist = Math.hypot(tx - sx, ty - sy)
+          const c = Math.max(24, dist * 0.35)
+          const cp1 = {
+            x:
+              sourcePos === Position.Right
+                ? sx + c
+                : sourcePos === Position.Left
+                  ? sx - c
+                  : sx,
+            y:
+              sourcePos === Position.Bottom
+                ? sy + c
+                : sourcePos === Position.Top
+                  ? sy - c
+                  : sy,
+          }
+          const cp2 = {
+            x:
+              targetPos === Position.Right
+                ? tx + c
+                : targetPos === Position.Left
+                  ? tx - c
+                  : tx,
+            y:
+              targetPos === Position.Bottom
+                ? ty + c
+                : targetPos === Position.Top
+                  ? ty - c
+                  : ty,
+          }
+          const pts: Array<{ x: number; y: number }> = []
+          const steps = 16
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps
+            const u = 1 - t
+            pts.push({
+              x:
+                u * u * u * sx +
+                3 * u * u * t * cp1.x +
+                3 * u * t * t * cp2.x +
+                t * t * t * tx,
+              y:
+                u * u * u * sy +
+                3 * u * u * t * cp1.y +
+                3 * u * t * t * cp2.y +
+                t * t * t * ty,
+            })
+          }
+          return pts
+        }
+        return [
+          { x: sx, y: sy },
+          { x: tx, y: ty },
+        ]
+      }
+
+      const pathPts = getSampledPath()
+      const segLens: number[] = []
+      let totalLen = 0
+      for (let i = 0; i < pathPts.length - 1; i++) {
+        const l = Math.hypot(
+          pathPts[i + 1].x - pathPts[i].x,
+          pathPts[i + 1].y - pathPts[i].y
+        )
+        segLens.push(l)
+        totalLen += l
+      }
+
+      const projectToPathT = (px: number, py: number): number => {
+        if (totalLen <= 0) return 0.5
+        let bestDist = Infinity
+        let bestCumLen = totalLen / 2
+        let cum = 0
+        for (let i = 0; i < segLens.length; i++) {
+          const a = pathPts[i]
+          const b = pathPts[i + 1]
+          const dx = b.x - a.x
+          const dy = b.y - a.y
+          const lenSq = dx * dx + dy * dy
+          const f =
+            lenSq > 0
+              ? Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / lenSq))
+              : 0
+          const projX = a.x + f * dx
+          const projY = a.y + f * dy
+          const d = Math.hypot(px - projX, py - projY)
+          if (d < bestDist) {
+            bestDist = d
+            bestCumLen = cum + f * segLens[i]
+          }
+          cum += segLens[i]
+        }
+        const rawT = bestCumLen / totalLen
+        return Number(Math.max(0.12, Math.min(0.88, rawT)).toFixed(3))
+      }
+
+      const onPointerMove = (ev: PointerEvent) => {
+        if (!hasMoved) {
+          if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return
+          hasMoved = true
+          suppressLabelClickRef.current = true
+          document.body.style.cursor = 'grabbing'
+        }
+        const flowPt = screenToFlowPosition({ x: ev.clientX, y: ev.clientY })
+        const nextT = projectToPathT(flowPt.x, flowPt.y)
+        setEdges((eds) =>
+          eds.map((edge) =>
+            edge.id === id
+              ? {
+                  ...edge,
+                  data: {
+                    ...edge.data,
+                    labelT: nextT,
+                    labelLocked: true,
+                  },
+                }
+              : edge
+          )
+        )
+      }
+
+      const onPointerUp = () => {
+        window.removeEventListener('pointermove', onPointerMove)
+        window.removeEventListener('pointerup', onPointerUp)
+        document.body.style.cursor = ''
+        if (hasMoved) {
+          setTimeout(() => {
+            suppressLabelClickRef.current = false
+          }, 0)
+        }
+      }
+
+      window.addEventListener('pointermove', onPointerMove)
+      window.addEventListener('pointerup', onPointerUp)
     }
 
     const startEndpointDrag = (
@@ -1818,7 +2038,13 @@ export const UmlEdge = memo(
               onMouseLeave={handleMouseLeave}
               onPointerDown={(e) => e.stopPropagation()}
               onMouseDown={(e) => e.stopPropagation()}
-              onClick={selectThisEdge}
+              onClick={(e) => {
+                if (suppressLabelClickRef.current) {
+                  e.stopPropagation()
+                  return
+                }
+                selectThisEdge(e)
+              }}
             >
               {/* Floating Quick Actions & Post-Hoc Relationship Type Switcher */}
               <AnimatePresence>
@@ -2053,13 +2279,15 @@ export const UmlEdge = memo(
                   style={{
                     color: selected ? 'var(--primary-btn)' : textColor,
                   }}
-                  className={`flex flex-col items-center justify-center px-2 py-0.5 rounded-[4px] bg-[var(--bg-primary)] border border-[var(--border-subtle)] font-mono text-[10px] font-medium leading-tight tracking-tight cursor-pointer transition-all max-w-[148px] text-center whitespace-normal break-words shadow-xs ${selected
+                  onPointerDown={handleStartLabelDrag}
+                  onDoubleClick={handleResetLabelPosition}
+                  className={`flex flex-col items-center justify-center px-2 py-0.5 rounded-[4px] bg-[var(--bg-primary)] border border-[var(--border-subtle)] font-mono text-[10px] font-medium leading-tight tracking-tight cursor-grab active:cursor-grabbing transition-all max-w-[148px] text-center whitespace-normal break-words shadow-xs ${selected
                     ? 'ring-2 ring-[var(--primary-btn)]/35 border-[var(--primary-btn)]'
                     : isHovered
                       ? 'border-[var(--border-strong)]'
                       : ''
                     }`}
-                  title="Click to select relationship"
+                  title="Drag along line to reposition · Double-click to reset"
                 >
                   <span>{stereotypeText}</span>
                   {subText && (
