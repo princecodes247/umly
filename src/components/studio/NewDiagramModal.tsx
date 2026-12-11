@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useMemo } from 'react'
 import {
   X,
   Plus,
@@ -11,6 +11,7 @@ import {
   FolderOpen,
   Database,
   ArrowRightLeft,
+  FileCode,
 } from 'lucide-react'
 import {
   createDiagramDraft,
@@ -19,6 +20,7 @@ import {
 } from '../../lib/diagramStorage'
 import { parseDiagramJson } from '../../lib/exportDiagram'
 import { parseDrawioXml } from '../../lib/importDrawio'
+import { parsePlantUml } from '../../lib/importPlantUml'
 import { DIAGRAM_TEMPLATES } from '../../data/templates'
 
 interface NewDiagramModalProps {
@@ -102,7 +104,14 @@ export const NewDiagramModal: React.FC<NewDiagramModalProps> = ({
   const [title, setTitle] = useState('New Use Case Diagram')
   const [selectedType, setSelectedType] = useState<DiagramType>('use_case')
   const [selectedTemplate, setSelectedTemplate] = useState<string>('blank')
+  const [showPlantUmlPaste, setShowPlantUmlPaste] = useState(false)
+  const [plantUmlText, setPlantUmlText] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const plantUmlPreview = useMemo(() => {
+    if (!plantUmlText.trim()) return null
+    return parsePlantUml(plantUmlText)
+  }, [plantUmlText])
 
   if (!isOpen) return null
 
@@ -133,6 +142,31 @@ export const NewDiagramModal: React.FC<NewDiagramModalProps> = ({
     reader.onload = async (event) => {
       try {
         const text = event.target?.result as string
+        const isPlantUml =
+          /\.(puml|plantuml|iuml)$/i.test(file.name) ||
+          /@startuml/i.test(text)
+
+        if (isPlantUml) {
+          const fileTitle = file.name.replace(/\.(puml|plantuml|iuml|txt)$/i, '')
+          const imported = parsePlantUml(text, fileTitle)
+          if (imported && imported.nodes.length > 0) {
+            const draft = createDiagramDraft(
+              imported.title,
+              imported.diagramType
+            )
+            draft.nodes = imported.nodes
+            draft.edges = imported.edges
+            saveDiagramDraft(draft)
+            onClose()
+            onCreated(draft.id)
+            return
+          }
+          alert(
+            'Could not import PlantUML file. Please ensure it contains valid class, ER, or use case definitions.'
+          )
+          return
+        }
+
         const isDrawio =
           /\.(drawio|xml)$/i.test(file.name) ||
           text.trimStart().startsWith('<')
@@ -197,6 +231,19 @@ export const NewDiagramModal: React.FC<NewDiagramModalProps> = ({
     reader.readAsText(file)
   }
 
+  const handleImportPlantUml = () => {
+    const imported = parsePlantUml(plantUmlText)
+    if (!imported || imported.nodes.length === 0) return
+    const draft = createDiagramDraft(imported.title, imported.diagramType)
+    draft.nodes = imported.nodes
+    draft.edges = imported.edges
+    saveDiagramDraft(draft)
+    setPlantUmlText('')
+    setShowPlantUmlPaste(false)
+    onClose()
+    onCreated(draft.id)
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150"
@@ -233,36 +280,94 @@ export const NewDiagramModal: React.FC<NewDiagramModalProps> = ({
 
         {/* Form Body */}
         <form onSubmit={handleCreate} className="p-5 overflow-y-auto space-y-5 text-xs font-sans">
-          {/* Quick Option: Open Existing Project File */}
+          {/* Quick Options: Open Existing Project File or Paste PlantUML */}
           <div className="space-y-2">
-            <div
-              onClick={() => fileInputRef.current?.click()}
-              className="flex items-center justify-between p-3 rounded-[6px] border border-dashed border-[var(--border-default)] bg-[var(--bg-secondary)]/50 hover:bg-[var(--hover-bg)] hover:border-[var(--primary-btn)] transition-all cursor-pointer group"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-8 h-8 rounded-[5px] bg-[var(--bg-primary)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0 group-hover:border-[var(--primary-btn)] transition-colors">
-                  <FolderOpen className="w-4 h-4 text-[var(--primary-btn)]" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                className="flex items-center justify-between p-3 rounded-[6px] border border-dashed border-[var(--border-default)] bg-[var(--bg-secondary)]/50 hover:bg-[var(--hover-bg)] hover:border-[var(--primary-btn)] transition-all cursor-pointer group"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-[5px] bg-[var(--bg-primary)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0 group-hover:border-[var(--primary-btn)] transition-colors">
+                    <FolderOpen className="w-4 h-4 text-[var(--primary-btn)]" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-semibold text-xs text-[var(--text-primary)] truncate">
+                      Import File
+                    </div>
+                    <div className="text-[11px] text-[var(--text-tertiary)] truncate">
+                      .umly.json, .drawio, .puml
+                    </div>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <div className="font-semibold text-xs text-[var(--text-primary)]">
-                    Open Existing Project (.umly.json, .drawio)
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json,application/json,.drawio,.xml,text/xml,application/xml,.puml,.plantuml,.iuml"
+                  className="hidden"
+                  onChange={handleFileImport}
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowPlantUmlPaste((v) => !v)}
+                className={`flex items-center justify-between p-3 rounded-[6px] border border-dashed transition-all cursor-pointer group text-left ${
+                  showPlantUmlPaste
+                    ? 'border-[var(--primary-btn)] bg-[var(--selection-bg)]'
+                    : 'border-[var(--border-default)] bg-[var(--bg-secondary)]/50 hover:bg-[var(--hover-bg)] hover:border-[var(--primary-btn)]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-[5px] bg-[var(--bg-primary)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0 group-hover:border-[var(--primary-btn)] transition-colors">
+                    <FileCode className="w-4 h-4 text-[var(--primary-btn)]" />
                   </div>
-                  <div className="text-[11px] text-[var(--text-tertiary)] truncate">
-                    Import and edit a saved umly or Draw.io diagram file from your computer
+                  <div className="min-w-0">
+                    <div className="font-semibold text-xs text-[var(--text-primary)] truncate">
+                      Paste PlantUML
+                    </div>
+                    <div className="text-[11px] text-[var(--text-tertiary)] truncate">
+                      Class, ER, or Use Case code
+                    </div>
                   </div>
+                </div>
+              </button>
+            </div>
+
+            {showPlantUmlPaste && (
+              <div className="p-3 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-secondary)]/60 space-y-2.5">
+                <textarea
+                  value={plantUmlText}
+                  onChange={(e) => setPlantUmlText(e.target.value)}
+                  rows={6}
+                  placeholder={`@startuml\nclass User {\n  -id: string\n  +login(): boolean\n}\nclass Order {\n  -total: number\n}\nUser "1" --> "0..*" Order : places\n@enduml`}
+                  className="w-full px-3 py-2 rounded-[5px] border border-[var(--border-default)] bg-[var(--bg-primary)] text-[var(--text-primary)] font-mono text-[11px] leading-relaxed focus:outline-none focus:border-[var(--primary-btn)] resize-y"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono text-[var(--text-secondary)]">
+                    {plantUmlPreview
+                      ? `Detected ${
+                          plantUmlPreview.diagramType === 'er'
+                            ? 'ER'
+                            : plantUmlPreview.diagramType === 'class'
+                              ? 'Class'
+                              : 'Use Case'
+                        } · ${plantUmlPreview.nodes.length} nodes · ${plantUmlPreview.edges.length} links`
+                      : plantUmlText.trim()
+                        ? 'No recognized PlantUML elements found yet'
+                        : 'Supports Class, ER, and Use Case PlantUML syntax'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!plantUmlPreview || plantUmlPreview.nodes.length === 0}
+                    onClick={handleImportPlantUml}
+                    className="notion-btn notion-btn-primary px-3.5 py-1.5 text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Import PlantUML
+                  </button>
                 </div>
               </div>
-              <span className="text-xs font-medium text-[var(--primary-btn)] shrink-0 pl-2">
-                Browse file...
-              </span>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".json,application/json,.drawio,.xml,text/xml,application/xml"
-                className="hidden"
-                onChange={handleFileImport}
-              />
-            </div>
+            )}
 
             <div className="relative py-1 flex items-center">
               <div className="flex-1 border-t border-[var(--border-subtle)]" />
@@ -371,6 +476,7 @@ export const NewDiagramModal: React.FC<NewDiagramModalProps> = ({
                   (t.diagramType || 'use_case') === selectedType
               ).map((tmpl) => {
                 const isSelected = selectedTemplate === tmpl.id
+
                 return (
                   <button
                     key={tmpl.id}
