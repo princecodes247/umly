@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import {
   Star,
   Play,
@@ -10,6 +10,9 @@ import {
   CheckCircle2,
   Circle,
   ArrowUpRight,
+  Timer,
+  Shuffle,
+  X,
 } from 'lucide-react'
 
 import { LEVEL_SUMMARIES } from '../data/levels'
@@ -27,6 +30,7 @@ export const Route = createFileRoute('/puzzles')({
 })
 
 function PuzzlesPage() {
+  const navigate = useNavigate()
   const [stats, setStats] = useState<PlayerStats>({
     completedLevels: 0,
     totalStars: 0,
@@ -42,6 +46,10 @@ function PuzzlesPage() {
   const [viewMode, setViewMode] = useState<'gallery' | 'table'>('table')
   const [searchQuery, setSearchQuery] = useState('')
   const [showResetConfirm, setShowResetConfirm] = useState(false)
+  const [showTimedModal, setShowTimedModal] = useState(false)
+  const [timedMinutes, setTimedMinutes] = useState(3)
+  const [customTimedMinutes, setCustomTimedMinutes] = useState('3')
+  const [timedTarget, setTimedTarget] = useState<'next' | 'random'>('next')
 
   const reloadStats = () => {
     setStats(getPlayerStats(LEVEL_SUMMARIES.length))
@@ -158,6 +166,15 @@ function PuzzlesPage() {
               <span>Reset</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setShowTimedModal(true)}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-secondary)] hover:bg-[var(--hover-bg)] text-xs sm:text-sm font-medium text-[var(--text-primary)] transition-colors cursor-pointer"
+          >
+            <Timer className="w-3.5 h-3.5" />
+            <span>Timed Challenge</span>
+          </button>
 
           {nextUnsolvedLevel && (
             <Link
@@ -549,6 +566,158 @@ function PuzzlesPage() {
         onConfirm={confirmResetProgress}
         onCancel={() => setShowResetConfirm(false)}
       />
+
+      {showTimedModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-[2px] animate-in fade-in duration-150">
+          <div className="w-full max-w-md bg-[var(--bg-primary)] border border-[var(--border-subtle)] rounded-2xl shadow-2xl p-6 space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-primary)]">
+                  <Timer className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-[var(--text-primary)]">
+                    Timed Challenge
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Set a countdown limit and race the clock.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTimedModal(false)}
+                className="text-[var(--text-tertiary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-[var(--text-secondary)] block">
+                Time Limit
+              </label>
+              <div className="grid grid-cols-5 gap-2">
+                {[1, 2, 3, 5, 10].map((mins) => {
+                  const isActive = timedMinutes === mins
+                  return (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => {
+                        setTimedMinutes(mins)
+                        setCustomTimedMinutes(String(mins))
+                      }}
+                      className={`py-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-neutral-900 dark:border-white'
+                          : 'bg-[var(--bg-secondary)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {mins}m
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <span className="text-xs text-[var(--text-secondary)]">
+                  Custom (min):
+                </span>
+                <input
+                  type="number"
+                  min={0.5}
+                  max={60}
+                  step={0.5}
+                  value={customTimedMinutes}
+                  onChange={(e) => {
+                    setCustomTimedMinutes(e.target.value)
+                    const parsed = Number(e.target.value)
+                    if (Number.isFinite(parsed) && parsed > 0) {
+                      setTimedMinutes(Math.min(60, parsed))
+                    }
+                  }}
+                  className="w-24 px-2.5 py-1.5 rounded-lg text-xs bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-strong)]"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-[var(--text-secondary)] block">
+                Puzzle
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTimedTarget('next')}
+                  disabled={!nextUnsolvedLevel}
+                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-medium border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                    timedTarget === 'next' && nextUnsolvedLevel
+                      ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-neutral-900 dark:border-white'
+                      : 'bg-[var(--bg-secondary)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>
+                    {nextUnsolvedLevel
+                      ? `Next (Lv ${nextUnsolvedLevel.number})`
+                      : 'All Solved'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTimedTarget('random')}
+                  className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                    timedTarget === 'random' || !nextUnsolvedLevel
+                      ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-neutral-900 dark:border-white'
+                      : 'bg-[var(--bg-secondary)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <Shuffle className="w-3.5 h-3.5" />
+                  <span>Random Puzzle</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowTimedModal(false)}
+                className="notion-btn py-2 px-4"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const pool =
+                    filteredLevels.length > 0 ? filteredLevels : LEVEL_SUMMARIES
+                  const target =
+                    timedTarget === 'next' && nextUnsolvedLevel
+                      ? nextUnsolvedLevel
+                      : pool[Math.floor(Math.random() * pool.length)]
+                  if (!target) return
+                  const seconds = Math.max(
+                    30,
+                    Math.min(3600, Math.round(timedMinutes * 60)),
+                  )
+                  setShowTimedModal(false)
+                  navigate({
+                    to: '/play/$levelId',
+                    params: { levelId: target.id },
+                    search: { timer: seconds },
+                  })
+                }}
+                className="notion-btn notion-btn-primary py-2 px-5"
+              >
+                <Timer className="w-3.5 h-3.5" />
+                <span>Start Challenge</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   )
 }

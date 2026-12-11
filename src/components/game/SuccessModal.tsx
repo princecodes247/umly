@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react'
 import confetti from 'canvas-confetti'
-import { Star, ArrowRight, RotateCcw, ListOrdered } from 'lucide-react'
+import { Star, ArrowRight, RotateCcw, ListOrdered, Timer } from 'lucide-react'
 import type { LevelDefinition } from '../../types/game'
 
 interface SuccessModalProps {
@@ -9,6 +9,8 @@ interface SuccessModalProps {
   stars: number
   hintsUsed: number
   attempts: number
+  elapsedSeconds?: number
+  timeLimitSeconds?: number
   onNextLevel?: () => void
   onReplay: () => void
   onLevelSelect: () => void
@@ -20,6 +22,8 @@ export const SuccessModal: React.FC<SuccessModalProps> = ({
   stars,
   hintsUsed,
   attempts,
+  elapsedSeconds,
+  timeLimitSeconds,
   onNextLevel,
   onReplay,
   onLevelSelect,
@@ -80,10 +84,26 @@ export const SuccessModal: React.FC<SuccessModalProps> = ({
         </div>
 
         {/* Metrics Row */}
-        <div className="flex items-center justify-center gap-4 py-1.5 px-3 rounded-[4px] bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-secondary)] mx-auto">
+        <div className="flex flex-wrap items-center justify-center gap-3 py-1.5 px-3 rounded-[4px] bg-[var(--bg-secondary)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-secondary)] mx-auto">
           <span>Attempts: <strong className="text-[var(--text-primary)]">{attempts}</strong></span>
           <span>•</span>
           <span>Hints Used: <strong className="text-[var(--text-primary)]">{hintsUsed}</strong></span>
+          {typeof timeLimitSeconds === 'number' && typeof elapsedSeconds === 'number' && (
+            <>
+              <span>•</span>
+              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                <Timer className="w-3.5 h-3.5" />
+                <strong>
+                  {Math.floor(elapsedSeconds / 60)}:
+                  {String(elapsedSeconds % 60).padStart(2, '0')}
+                </strong>
+                <span className="text-[var(--text-tertiary)]">
+                  / {Math.floor(timeLimitSeconds / 60)}:
+                  {String(timeLimitSeconds % 60).padStart(2, '0')}
+                </span>
+              </span>
+            </>
+          )}
         </div>
 
         {/* UML Explanation Callout */}
