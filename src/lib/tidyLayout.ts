@@ -407,6 +407,7 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
     delete nextData.orthogonalOffset
     delete nextData.curveOffset
     delete nextData.waypoints
+    delete nextData.autoWaypoints
     delete nextData.sourceAnchorOffset
     delete nextData.targetAnchorOffset
     delete nextData.labelT
@@ -420,6 +421,7 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
     if (curveOffset) nextData.curveOffset = curveOffset
     if (waypoints && waypoints.length > 0) {
       nextData.waypoints = waypoints
+      nextData.autoWaypoints = true
     }
 
     const labelText = String(nextData.label || '').trim()

@@ -637,6 +637,8 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
         setAlignmentGuides({ vertical: null, horizontal: null })
       }
 
+      let finalChanges: NodeChange<Node>[] = changes
+
       // Snapping is ON by default; holding Shift or toggling Snap objects disables snapping
       if (posChanges.length > 0 && snapObjects && !shiftKeyPressedRef.current) {
         const primaryChange = posChanges[0]
@@ -753,15 +755,77 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
               }
               return c
             })
-            onNodesChange(snappedChanges)
-            return
+            finalChanges = snappedChanges
           }
         }
       } else if (isActivelyDragging && shiftKeyPressedRef.current) {
         setAlignmentGuides({ vertical: null, horizontal: null })
       }
 
-      onNodesChange(changes)
+      // Keep edge waypoints moving with dragged nodes instead of staying pinned in place
+      const finalPosChanges = finalChanges.filter(
+        (c): c is Extract<NodeChange<Node>, { type: 'position' }> =>
+          c.type === 'position' && Boolean(c.position)
+      )
+      if (finalPosChanges.length > 0) {
+        const nodePosById = new Map(nodes.map((n) => [n.id, n.position]))
+        const deltas = new Map<string, { dx: number; dy: number }>()
+        for (const pc of finalPosChanges) {
+          const prev = nodePosById.get(pc.id)
+          if (!prev || !pc.position) continue
+          const dx = pc.position.x - prev.x
+          const dy = pc.position.y - prev.y
+          if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) {
+            deltas.set(pc.id, { dx, dy })
+          }
+        }
+        if (deltas.size > 0) {
+          setEdges((eds) => {
+            let changed = false
+            const next = eds.map((ed) => {
+              const wps = ed.data?.waypoints as
+                | Array<{ x: number; y: number }>
+                | undefined
+              if (!Array.isArray(wps) || wps.length === 0) return ed
+              const sDelta = deltas.get(ed.source)
+              const tDelta = deltas.get(ed.target)
+              if (!sDelta && !tDelta) return ed
+              changed = true
+              if (sDelta && tDelta) {
+                const dx = (sDelta.dx + tDelta.dx) / 2
+                const dy = (sDelta.dy + tDelta.dy) / 2
+                return {
+                  ...ed,
+                  data: {
+                    ...ed.data,
+                    waypoints: wps.map((p) => ({ x: p.x + dx, y: p.y + dy })),
+                  },
+                }
+              }
+              if (ed.data?.autoWaypoints) {
+                const nextData = { ...ed.data }
+                delete nextData.waypoints
+                delete nextData.autoWaypoints
+                return { ...ed, data: nextData }
+              }
+              const d = sDelta || tDelta!
+              return {
+                ...ed,
+                data: {
+                  ...ed.data,
+                  waypoints: wps.map((p) => ({
+                    x: p.x + d.dx * 0.5,
+                    y: p.y + d.dy * 0.5,
+                  })),
+                },
+              }
+            })
+            return changed ? next : eds
+          })
+        }
+      }
+
+      onNodesChange(finalChanges)
     },
     [nodes, onNodesChange, setEdges]
   )
