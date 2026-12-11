@@ -592,108 +592,290 @@ export const UmlEdge = memo(
                 ? 'var(--notion-purple-text)'
                 : 'var(--text-secondary)'
 
-    // Stagger along the line segment if another edge midpoint or node overlaps the exact center
-    const customLabelOffset = data?.labelOffset as
-      | { x: number; y: number }
-      | undefined
+    const hasVisibleLabel = Boolean(stereotypeText)
+
+    // Context-aware on-line label placement: keeps labels directly on the edge path,
+    // away from node borders/endpoints, and with minimal overlap against nodes and other labels.
     const { resolvedX, resolvedY } = useMemo(() => {
-      if (
-        customLabelOffset &&
-        typeof customLabelOffset.x === 'number' &&
-        typeof customLabelOffset.y === 'number'
-      ) {
-        return {
-          resolvedX: labelX + customLabelOffset.x,
-          resolvedY: labelY + customLabelOffset.y,
-        }
-      }
-
-      const pointAt = (t: number) => ({
-        x: sx + (tx - sx) * t,
-        y: sy + (ty - sy) * t,
-      })
-
-      if (routingStyle !== 'straight') {
+      if (!hasVisibleLabel) {
         return { resolvedX: labelX, resolvedY: labelY }
       }
 
-      const solidNodes = nodes.filter(
-        (n) =>
-          n.type !== 'boundary' &&
-          !n.hidden &&
-          n.id !== source &&
-          n.id !== target
-      )
-      const nodeRects = solidNodes.map((n) => {
-        const w =
-          n.measured?.width ??
-          (n.type === 'actor' ? 88 : n.type === 'useCase' ? 148 : 150)
-        const h =
-          n.measured?.height ??
-          (n.type === 'actor' ? 108 : n.type === 'useCase' ? 64 : 76)
-        return {
-          left: n.position.x,
-          right: n.position.x + w,
-          top: n.position.y,
-          bottom: n.position.y + h,
+      const evalPolylineAt = (
+        pts: Array<{ x: number; y: number }>,
+        t: number
+      ): { x: number; y: number } => {
+        if (pts.length === 0) return { x: labelX, y: labelY }
+        if (pts.length === 1) return pts[0]
+        let total = 0
+        const segLens: number[] = []
+        for (let i = 0; i < pts.length - 1; i++) {
+          const len = Math.hypot(
+            pts[i + 1].x - pts[i].x,
+            pts[i + 1].y - pts[i].y
+          )
+          segLens.push(len)
+          total += len
         }
-      })
+        if (total === 0) return pts[0]
+        let rem = total * t
+        for (let i = 0; i < segLens.length; i++) {
+          const len = segLens[i]
+          if (rem <= len || i === segLens.length - 1) {
+            const f = len > 0 ? Math.max(0, Math.min(1, rem / len)) : 0.5
+            return {
+              x: pts[i].x + (pts[i + 1].x - pts[i].x) * f,
+              y: pts[i].y + (pts[i + 1].y - pts[i].y) * f,
+            }
+          }
+          rem -= len
+        }
+        return pts[0]
+      }
+
+      const pointAt = (t: number): { x: number; y: number } => {
+        if (routingStyle === 'orthogonal' && orthogonalPoints.length >= 2) {
+          return evalPolylineAt(orthogonalPoints, t)
+        }
+        if (routingStyle === 'bezier' && curvePoints.length > 2) {
+          return evalPolylineAt(curvePoints, t)
+        }
+        if (routingStyle === 'bezier') {
+          // Standard cubic bezier approximation matching React Flow getBezierPath
+          const dist = Math.hypot(tx - sx, ty - sy)
+          const c = Math.max(24, dist * 0.35)
+          const cp1 = {
+            x:
+              sourcePos === Position.Right
+                ? sx + c
+                : sourcePos === Position.Left
+                  ? sx - c
+                  : sx,
+            y:
+              sourcePos === Position.Bottom
+                ? sy + c
+                : sourcePos === Position.Top
+                  ? sy - c
+                  : sy,
+          }
+          const cp2 = {
+            x:
+              targetPos === Position.Right
+                ? tx + c
+                : targetPos === Position.Left
+                  ? tx - c
+                  : tx,
+            y:
+              targetPos === Position.Bottom
+                ? ty + c
+                : targetPos === Position.Top
+                  ? ty - c
+                  : ty,
+          }
+          const u = 1 - t
+          return {
+            x:
+              u * u * u * sx +
+              3 * u * u * t * cp1.x +
+              3 * u * t * t * cp2.x +
+              t * t * t * tx,
+            y:
+              u * u * u * sy +
+              3 * u * u * t * cp1.y +
+              3 * u * t * t * cp2.y +
+              t * t * t * ty,
+          }
+        }
+        return {
+          x: sx + (tx - sx) * t,
+          y: sy + (ty - sy) * t,
+        }
+      }
+
+      const nodeRects = nodes
+        .filter((n) => n.type !== 'boundary' && !n.hidden)
+        .map((n) => {
+          const b = getNodeBox(n)
+          return { x: b.x, y: b.y, w: b.w, h: b.h }
+        })
 
       const myIndex = edges.findIndex((e) => e.id === id)
-      const earlierMidpoints: Array<{ x: number; y: number }> = []
+      const earlierLabelBoxes: Array<{
+        x: number
+        y: number
+        w: number
+        h: number
+      }> = []
       if (myIndex > 0) {
         const nodeMap = new Map(nodes.map((n) => [n.id, n]))
         for (let i = 0; i < myIndex; i++) {
           const other = edges[i]
+          const oData = other.data as Partial<UmlEdgeData> | undefined
+          const oRel = oData?.relationshipType
+          const oText =
+            oData?.label ||
+            (oRel === 'include'
+              ? '«include»'
+              : oRel === 'extend'
+                ? '«extend»'
+                : '')
+          if (!oText) continue
           const sN = nodeMap.get(other.source)
           const tN = nodeMap.get(other.target)
-          if (sN && tN) {
-            const fp = getFloatingEdgeParams(sN, tN, 0)
-            earlierMidpoints.push({
-              x: (fp.sx + fp.tx) / 2,
-              y: (fp.sy + fp.ty) / 2,
-            })
+          if (!sN || !tN) continue
+          const fp = getFloatingEdgeParams(
+            sN,
+            tN,
+            0,
+            other.sourceHandle,
+            other.targetHandle,
+            oData?.waypoints,
+            null,
+            null,
+            {
+              sourceAnchorOffset:
+                typeof oData?.sourceAnchorOffset === 'number'
+                  ? oData.sourceAnchorOffset
+                  : 0,
+              targetAnchorOffset:
+                typeof oData?.targetAnchorOffset === 'number'
+                  ? oData.targetAnchorOffset
+                  : 0,
+              sourceRowId:
+                typeof oData?.sourceRowId === 'string'
+                  ? oData.sourceRowId
+                  : null,
+              targetRowId:
+                typeof oData?.targetRowId === 'string'
+                  ? oData.targetRowId
+                  : null,
+            }
+          )
+          const oT =
+            typeof oData?.labelT === 'number' &&
+            oData.labelT > 0.1 &&
+            oData.labelT < 0.9
+              ? oData.labelT
+              : 0.5
+          const oStyle = oData?.routingStyle || 'straight'
+          const oPts =
+            oStyle === 'orthogonal'
+              ? getOrthogonalPoints(
+                  { x: fp.sx, y: fp.sy },
+                  { x: fp.tx, y: fp.ty },
+                  fp.sourcePos,
+                  fp.targetPos,
+                  oData?.waypoints,
+                  oData?.orthogonalOffset
+                )
+              : [
+                  { x: fp.sx, y: fp.sy },
+                  { x: fp.tx, y: fp.ty },
+                ]
+          const oPt = evalPolylineAt(oPts, oT)
+          const ow = Math.min(156, Math.max(60, oText.length * 6.2 + 16))
+          const oh =
+            Math.max(1, Math.ceil((oText.length * 6.2) / 140)) * 15 + 10
+          earlierLabelBoxes.push({
+            x: oPt.x - ow / 2,
+            y: oPt.y - oh / 2,
+            w: ow,
+            h: oh,
+          })
+        }
+      }
+
+      const rectOverlapArea = (
+        a: { x: number; y: number; w: number; h: number },
+        b: { x: number; y: number; w: number; h: number },
+        pad: number
+      ) => {
+        const xo = Math.max(
+          0,
+          Math.min(a.x + a.w + pad, b.x + b.w + pad) -
+            Math.max(a.x - pad, b.x - pad)
+        )
+        const yo = Math.max(
+          0,
+          Math.min(a.y + a.h + pad, b.y + b.h + pad) -
+            Math.max(a.y - pad, b.y - pad)
+        )
+        return xo * yo
+      }
+
+      const estW = Math.min(
+        156,
+        Math.max(60, stereotypeText.length * 6.2 + 16)
+      )
+      const estH =
+        Math.max(1, Math.ceil((stereotypeText.length * 6.2) / 140)) * 15 + 10
+      const edgeLen = Math.hypot(tx - sx, ty - sy)
+      const minEndDist = edgeLen >= 110 ? 38 : Math.max(16, edgeLen * 0.25)
+
+      const tCandidates = Array.from(
+        new Set([labelT, 0.5, 0.38, 0.62, 0.3, 0.7, 0.24, 0.76, 0.44, 0.56])
+      )
+
+      let bestPt = { x: labelX, y: labelY }
+      let bestScore = Infinity
+
+      for (const t of tCandidates) {
+        const pt = pointAt(t)
+        const candBox = {
+          x: pt.x - estW / 2,
+          y: pt.y - estH / 2,
+          w: estW,
+          h: estH,
+        }
+
+        let nodePenalty = 0
+        for (const nr of nodeRects) {
+          nodePenalty += rectOverlapArea(candBox, nr, 10)
+        }
+
+        let labelPenalty = 0
+        for (const lb of earlierLabelBoxes) {
+          labelPenalty += rectOverlapArea(candBox, lb, 8)
+        }
+
+        const dStart = Math.hypot(pt.x - sx, pt.y - sy)
+        const dEnd = Math.hypot(pt.x - tx, pt.y - ty)
+        const endPenalty =
+          (dStart < minEndDist ? (minEndDist - dStart) * 90 : 0) +
+          (dEnd < minEndDist ? (minEndDist - dEnd) * 90 : 0)
+
+        const driftPenalty = Math.abs(t - labelT) * 35
+        const score =
+          nodePenalty * 10 + labelPenalty * 4 + endPenalty + driftPenalty
+
+        if (score < bestScore) {
+          bestScore = score
+          bestPt = pt
+          if (nodePenalty === 0 && labelPenalty === 0 && endPenalty === 0) {
+            break
           }
         }
       }
 
-      const collidesWithNode = (px: number, py: number) =>
-        nodeRects.some(
-          (r) =>
-            px + 32 > r.left &&
-            px - 32 < r.right &&
-            py + 12 > r.top &&
-            py - 12 < r.bottom
-        )
-
-      const collidesWithEdge = (px: number, py: number) =>
-        earlierMidpoints.some(
-          (m) => Math.abs(px - m.x) < 58 && Math.abs(py - m.y) < 18
-        )
-
-      const tCandidates = [0.5, 0.38, 0.62, 0.3, 0.7, 0.44, 0.56]
-      for (const t of tCandidates) {
-        const pt = pointAt(t)
-        if (!collidesWithNode(pt.x, pt.y) && !collidesWithEdge(pt.x, pt.y)) {
-          return { resolvedX: pt.x, resolvedY: pt.y }
-        }
-      }
-
-      return { resolvedX: labelX, resolvedY: labelY }
+      return { resolvedX: bestPt.x, resolvedY: bestPt.y }
     }, [
+      hasVisibleLabel,
+      stereotypeText,
       routingStyle,
+      orthogonalPoints,
+      curvePoints,
+      sourcePos,
+      targetPos,
       sx,
       sy,
       tx,
       ty,
       labelX,
       labelY,
-      customLabelOffset,
+      labelT,
       nodes,
       edges,
       id,
-      source,
-      target,
     ])
 
     const [activeDragSegIndex, setActiveDragSegIndex] = useState<number | null>(
@@ -714,7 +896,6 @@ export const UmlEdge = memo(
         !draggingEnd &&
         !isMultiSelectActive
     )
-    const hasVisibleLabel = Boolean(stereotypeText)
 
     const selectThisEdge = (e: React.MouseEvent) => {
       e.stopPropagation()

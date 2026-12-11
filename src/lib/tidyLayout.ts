@@ -3,9 +3,12 @@ import { Position, type Node, type Edge } from '@xyflow/react'
 import type { UmlNodeData, UmlEdgeData, ErAttribute } from '../types/game'
 import {
   getNodeBox,
+  getHandlePointAtOffset,
   toSourceHandleId,
   toTargetHandleId,
 } from './floatingEdges'
+import { getOrthogonalPoints } from './orthogonalRouting'
+import { getCurvePoints } from './curveRouting'
 
 function computeStructuredNodeSize(node: Node): { w: number; h: number } {
   const d = (node.data || {}) as Partial<UmlNodeData>
@@ -97,6 +100,18 @@ function computeStructuredNodeSize(node: Node): { w: number; h: number } {
 
   const box = getNodeBox(node)
   return { w: box.w, h: box.h }
+}
+
+function overlapArea(a: BoxRect, b: BoxRect, pad = 0): number {
+  const xOverlap = Math.max(
+    0,
+    Math.min(a.x + a.w + pad, b.x + b.w + pad) - Math.max(a.x - pad, b.x - pad)
+  )
+  const yOverlap = Math.max(
+    0,
+    Math.min(a.y + a.h + pad, b.y + b.h + pad) - Math.max(a.y - pad, b.y - pad)
+  )
+  return xOverlap * yOverlap
 }
 
 function segmentIntersectsRect(
@@ -409,9 +424,6 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
     const tNode = nodeMap.get(edge.target)
     if (!sNode || !tNode) return edge
 
-    const sBox = getNodeBox(sNode)
-    const tBox = getNodeBox(tNode)
-
     const nextData = { ...(edge.data || {}) } as Record<string, unknown>
     delete nextData.orthogonalOffset
     delete nextData.curveOffset
@@ -439,101 +451,80 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
       const estLines = Math.max(1, Math.ceil((labelText.length * 6.2) / 140))
       const estH = estLines * 15 + 10
 
-      const sx =
-        sourcePos === Position.Left
-          ? sBox.x
-          : sourcePos === Position.Right
-            ? sBox.x + sBox.w
-            : sBox.cx + (sOff ?? 0) * sBox.w
-      const sy =
-        sourcePos === Position.Top
-          ? sBox.y
-          : sourcePos === Position.Bottom
-            ? sBox.y + sBox.h
-            : sBox.cy + (sOff ?? 0) * sBox.h
-      const tx =
-        targetPos === Position.Left
-          ? tBox.x
-          : targetPos === Position.Right
-            ? tBox.x + tBox.w
-            : tBox.cx + (tOff ?? 0) * tBox.w
-      const ty =
-        targetPos === Position.Top
-          ? tBox.y
-          : targetPos === Position.Bottom
-            ? tBox.y + tBox.h
-            : tBox.cy + (tOff ?? 0) * tBox.h
+      const sPt = getHandlePointAtOffset(sNode, sourcePos, sOff ?? 0)
+      const tPt = getHandlePointAtOffset(tNode, targetPos, tOff ?? 0)
 
-      const pathPts = waypoints
-        ? [{ x: sx, y: sy }, ...waypoints, { x: tx, y: ty }]
-        : curveOffset
-          ? [
-              { x: sx, y: sy },
-              {
-                x: (sx + tx) / 2 + curveOffset.x,
-                y: (sy + ty) / 2 + curveOffset.y,
-              },
-              { x: tx, y: ty },
-            ]
-          : [
-              { x: sx, y: sy },
-              { x: tx, y: ty },
-            ]
+      const pathPts =
+        routingStyle === 'orthogonal'
+          ? getOrthogonalPoints(
+              { x: sPt.x, y: sPt.y },
+              { x: tPt.x, y: tPt.y },
+              sourcePos,
+              targetPos,
+              waypoints
+            )
+          : routingStyle === 'bezier'
+            ? getCurvePoints(
+                { x: sPt.x, y: sPt.y },
+                { x: tPt.x, y: tPt.y },
+                waypoints,
+                curveOffset
+              )
+            : [
+                { x: sPt.x, y: sPt.y },
+                { x: tPt.x, y: tPt.y },
+              ]
 
-      let chosenT = 0.5
-      let chosenOffset: { x: number; y: number } | null = null
-      let chosenBox: BoxRect | null = null
+      // Evaluate only on-line positions away from endpoints so labels never detach
+      const candidateTs = [0.5, 0.38, 0.62, 0.3, 0.7, 0.24, 0.76, 0.44, 0.56]
+      let bestT = 0.5
+      let bestScore = Infinity
+      let bestBox: BoxRect | null = null
 
-      const allCandidateTs = [0.5, 0.35, 0.65, 0.24, 0.76, 0.18, 0.82, 0.42, 0.58]
-      const nudgeOffsets = [
-        { x: 0, y: 0 },
-        { x: 0, y: -26 },
-        { x: 0, y: 26 },
-        { x: -56, y: -20 },
-        { x: 56, y: 20 },
-        { x: 0, y: -48 },
-        { x: 0, y: 48 },
-        { x: -84, y: 0 },
-        { x: 84, y: 0 },
-      ]
-
-      outer: for (const nudge of nudgeOffsets) {
-        for (const candT of allCandidateTs) {
-          const pt = evalPointAlongPolyline(pathPts, candT)
-          const candBox: BoxRect = {
-            x: pt.x + nudge.x - estW / 2,
-            y: pt.y + nudge.y - estH / 2,
-            w: estW,
-            h: estH,
-          }
-          const hitsNode = nodeBoxesArr.some((nb) => rectsOverlap(candBox, nb, 8))
-          const hitsLabel = placedLabels.some((lb) =>
-            rectsOverlap(candBox, lb, 8)
-          )
-          if (!hitsNode && !hitsLabel) {
-            chosenT = candT
-            chosenOffset = nudge.x !== 0 || nudge.y !== 0 ? nudge : null
-            chosenBox = candBox
-            break outer
-          }
-        }
-      }
-
-      if (!chosenBox) {
-        const pt = evalPointAlongPolyline(pathPts, 0.5)
-        chosenBox = {
+      for (const candT of candidateTs) {
+        const pt = evalPointAlongPolyline(pathPts, candT)
+        const candBox: BoxRect = {
           x: pt.x - estW / 2,
           y: pt.y - estH / 2,
           w: estW,
           h: estH,
         }
+
+        let nodePenalty = 0
+        for (const nb of nodeBoxesArr) {
+          nodePenalty += overlapArea(candBox, nb, 10)
+        }
+
+        let labelPenalty = 0
+        for (const lb of placedLabels) {
+          labelPenalty += overlapArea(candBox, lb, 8)
+        }
+
+        const distStart = Math.hypot(pt.x - sPt.x, pt.y - sPt.y)
+        const distEnd = Math.hypot(pt.x - tPt.x, pt.y - tPt.y)
+        const edgeTooClosePenalty =
+          (distStart < 40 ? (40 - distStart) * 80 : 0) +
+          (distEnd < 40 ? (40 - distEnd) * 80 : 0)
+
+        const centerBias = Math.abs(candT - 0.5) * 40
+        const score =
+          nodePenalty * 10 + labelPenalty * 4 + edgeTooClosePenalty + centerBias
+
+        if (score < bestScore) {
+          bestScore = score
+          bestT = candT
+          bestBox = candBox
+          if (score <= centerBias && nodePenalty === 0 && labelPenalty === 0) {
+            break
+          }
+        }
       }
-      placedLabels.push(chosenBox)
-      if (chosenT !== 0.5) {
-        nextData.labelT = chosenT
+
+      if (bestBox) {
+        placedLabels.push(bestBox)
       }
-      if (chosenOffset) {
-        nextData.labelOffset = chosenOffset
+      if (bestT !== 0.5) {
+        nextData.labelT = bestT
       }
     }
 
