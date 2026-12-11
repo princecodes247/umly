@@ -70,6 +70,31 @@ function computeStructuredNodeSize(node: Node): { w: number; h: number } {
     return { w, h }
   }
 
+  if (node.type === 'dfdProcess') {
+    const w =
+      typeof d.width === 'number'
+        ? d.width
+        : Math.max(160, Math.min(240, Math.ceil(label.length * 7.2 + 44)))
+    const h = typeof d.height === 'number' ? d.height : 96
+    return { w, h }
+  }
+  if (node.type === 'dfdDataStore') {
+    const w =
+      typeof d.width === 'number'
+        ? d.width
+        : Math.max(184, Math.min(260, Math.ceil(label.length * 7.2 + 68)))
+    const h = typeof d.height === 'number' ? d.height : 54
+    return { w, h }
+  }
+  if (node.type === 'dfdExternalEntity') {
+    const w =
+      typeof d.width === 'number'
+        ? d.width
+        : Math.max(156, Math.min(240, Math.ceil(label.length * 7.2 + 56)))
+    const h = typeof d.height === 'number' ? d.height : 72
+    return { w, h }
+  }
+
   const box = getNodeBox(node)
   return { w: box.w, h: box.h }
 }
@@ -134,6 +159,18 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
   const nodeMap = new Map(tidiedNodes.map((n) => [n.id, n]))
   const portUsage = new Map<string, Map<Position, number>>()
 
+  // Group edges by unordered node pair so parallel / bidirectional edges curve apart cleanly
+  const pairGroups = new Map<string, string[]>()
+  for (const edge of edges) {
+    const key =
+      edge.source <= edge.target
+        ? `${edge.source}::${edge.target}`
+        : `${edge.target}::${edge.source}`
+    const list = pairGroups.get(key) || []
+    list.push(edge.id)
+    pairGroups.set(key, list)
+  }
+
   return edges.map((edge) => {
     const sNode = nodeMap.get(edge.source)
     const tNode = nodeMap.get(edge.target)
@@ -154,6 +191,35 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
     delete nextData.orthogonalOffset
     delete nextData.curveOffset
     delete nextData.waypoints
+
+    const pairKey =
+      edge.source <= edge.target
+        ? `${edge.source}::${edge.target}`
+        : `${edge.target}::${edge.source}`
+    const group = pairGroups.get(pairKey) || []
+    if (group.length > 1) {
+      const idx = group.indexOf(edge.id)
+      const [aId, bId] =
+        edge.source <= edge.target
+          ? [edge.source, edge.target]
+          : [edge.target, edge.source]
+      const aNode = nodeMap.get(aId)!
+      const bNode = nodeMap.get(bId)!
+      const aBox = getNodeBox(aNode)
+      const bBox = getNodeBox(bNode)
+      const cdx = bBox.cx - aBox.cx
+      const cdy = bBox.cy - aBox.cy
+      const clen = Math.hypot(cdx, cdy) || 1
+      const step = Math.max(44, Math.min(88, clen * 0.15))
+      const spread = (idx - (group.length - 1) / 2) * step
+      const nx = -cdy / clen
+      const ny = cdx / clen
+      nextData.routingStyle = 'bezier'
+      nextData.curveOffset = {
+        x: Math.round(nx * spread),
+        y: Math.round(ny * spread),
+      }
+    }
 
     return {
       ...edge,
@@ -348,11 +414,16 @@ function runDagreDiagramLayout(
   return allNodes.map((n) => {
     const coreBox = placedBoxes.get(n.id)
     if (coreBox) {
-      const isStructured = n.type === 'umlClass' || n.type === 'erEntity'
+      const isSizedNode =
+        n.type === 'umlClass' ||
+        n.type === 'erEntity' ||
+        n.type === 'dfdProcess' ||
+        n.type === 'dfdDataStore' ||
+        n.type === 'dfdExternalEntity'
       return {
         ...n,
         position: { x: coreBox.x, y: coreBox.y },
-        data: isStructured
+        data: isSizedNode
           ? {
               ...n.data,
               width: coreBox.w,
@@ -413,11 +484,177 @@ export function computeTidyLayout(nodes: Node[], edges: Edge[]): Node[] {
       n.type === 'dfdExternalEntity'
   )
   if (dfdNodes.length > 0) {
-    return runDagreDiagramLayout(nodes, dfdNodes, edges, {
-      rankdir: 'LR',
-      nodesep: 70,
-      ranksep: 120,
-      flipInheritance: false,
+    const processes = dfdNodes
+      .filter((n) => n.type === 'dfdProcess')
+      .sort((a, b) => {
+        const na = parseFloat(
+          String((a.data as Partial<UmlNodeData>)?.processNumber || '999')
+        )
+        const nb = parseFloat(
+          String((b.data as Partial<UmlNodeData>)?.processNumber || '999')
+        )
+        return na - nb
+      })
+    const stores = dfdNodes
+      .filter((n) => n.type === 'dfdDataStore')
+      .sort((a, b) => {
+        const sa = String((a.data as Partial<UmlNodeData>)?.dataStoreId || a.id)
+        const sb = String((b.data as Partial<UmlNodeData>)?.dataStoreId || b.id)
+        return sa.localeCompare(sb, undefined, { numeric: true })
+      })
+    const externals = dfdNodes.filter((n) => n.type === 'dfdExternalEntity')
+
+    const sizeMap = new Map<string, { w: number; h: number }>()
+    dfdNodes.forEach((n) => sizeMap.set(n.id, computeStructuredNodeSize(n)))
+
+    const posMap = new Map<string, { x: number; y: number }>()
+    const placedBoxes = new Map<string, BoxRect>()
+
+    // 1. Place Processes in a compact central grid (max 3 columns)
+    const procCols = processes.length <= 2 ? Math.max(1, processes.length) : processes.length <= 4 ? 2 : 3
+    const colGap = 320
+    const rowGap = 240
+    const centerStartX = 360
+    const centerStartY = 220
+
+    processes.forEach((p, idx) => {
+      const col = idx % procCols
+      const row = Math.floor(idx / procCols)
+      const sz = sizeMap.get(p.id)!
+      const x = Math.round(centerStartX + col * colGap - sz.w / 2)
+      const y = Math.round(centerStartY + row * rowGap - sz.h / 2)
+      posMap.set(p.id, { x, y })
+      placedBoxes.set(p.id, { x, y, w: sz.w, h: sz.h })
+    })
+
+    const procRows = Math.max(1, Math.ceil(processes.length / procCols))
+    const maxProcX =
+      centerStartX + (procCols - 1) * colGap + 140
+    const maxProcY = centerStartY + (procRows - 1) * rowGap + 120
+
+    // 2. Place Data Stores in a neat row below the Processes, ordered by average connected Process X
+    const storeY = Math.round(maxProcY + 120)
+    const storesWithTargetX = stores.map((st, idx) => {
+      let sumX = 0
+      let count = 0
+      for (const e of edges) {
+        const otherId =
+          e.source === st.id ? e.target : e.target === st.id ? e.source : null
+        if (!otherId) continue
+        const box = placedBoxes.get(otherId)
+        if (box) {
+          sumX += box.x + box.w / 2
+          count++
+        }
+      }
+      const desiredCx =
+        count > 0 ? sumX / count : centerStartX + idx * 240
+      return { st, desiredCx }
+    })
+    storesWithTargetX.sort((a, b) => a.desiredCx - b.desiredCx)
+
+    let cursorStoreX = centerStartX - 180
+    storesWithTargetX.forEach(({ st, desiredCx }) => {
+      const sz = sizeMap.get(st.id)!
+      const x = Math.round(Math.max(cursorStoreX, desiredCx - sz.w / 2))
+      const y = storeY
+      cursorStoreX = x + sz.w + 56
+      posMap.set(st.id, { x, y })
+      placedBoxes.set(st.id, { x, y, w: sz.w, h: sz.h })
+    })
+
+    // 3. Place External Entities around the perimeter nearest their connected Processes
+    const leftExts: Array<{ ext: Node; desiredY: number }> = []
+    const rightExts: Array<{ ext: Node; desiredY: number }> = []
+    const topExts: Array<{ ext: Node; desiredX: number }> = []
+
+    externals.forEach((ext) => {
+      let sumX = 0
+      let sumY = 0
+      let count = 0
+      for (const e of edges) {
+        const otherId =
+          e.source === ext.id ? e.target : e.target === ext.id ? e.source : null
+        if (!otherId) continue
+        const box = placedBoxes.get(otherId)
+        if (box) {
+          sumX += box.x + box.w / 2
+          sumY += box.y + box.h / 2
+          count++
+        }
+      }
+      const cx = count > 0 ? sumX / count : centerStartX
+      const cy = count > 0 ? sumY / count : centerStartY
+      const midX = (centerStartX + maxProcX) / 2
+      if (cy <= centerStartY + 20 && cx > centerStartX + 80 && cx < maxProcX - 80) {
+        topExts.push({ ext, desiredX: cx })
+      } else if (cx <= midX) {
+        leftExts.push({ ext, desiredY: cy })
+      } else {
+        rightExts.push({ ext, desiredY: cy })
+      }
+    })
+
+    leftExts.sort((a, b) => a.desiredY - b.desiredY)
+    let leftCursorY = centerStartY - 80
+    leftExts.forEach(({ ext, desiredY }) => {
+      const sz = sizeMap.get(ext.id)!
+      const x = 60
+      const y = Math.round(Math.max(leftCursorY, desiredY - sz.h / 2))
+      leftCursorY = y + sz.h + 70
+      posMap.set(ext.id, { x, y })
+      placedBoxes.set(ext.id, { x, y, w: sz.w, h: sz.h })
+    })
+
+    rightExts.sort((a, b) => a.desiredY - b.desiredY)
+    let rightCursorY = centerStartY - 80
+    const rightColX = Math.round(maxProcX + 140)
+    rightExts.forEach(({ ext, desiredY }) => {
+      const sz = sizeMap.get(ext.id)!
+      const x = rightColX
+      const y = Math.round(Math.max(rightCursorY, desiredY - sz.h / 2))
+      rightCursorY = y + sz.h + 70
+      posMap.set(ext.id, { x, y })
+      placedBoxes.set(ext.id, { x, y, w: sz.w, h: sz.h })
+    })
+
+    topExts.sort((a, b) => a.desiredX - b.desiredX)
+    let topCursorX = centerStartX - 100
+    topExts.forEach(({ ext, desiredX }) => {
+      const sz = sizeMap.get(ext.id)!
+      const x = Math.round(Math.max(topCursorX, desiredX - sz.w / 2))
+      const y = 40
+      topCursorX = x + sz.w + 80
+      posMap.set(ext.id, { x, y })
+      placedBoxes.set(ext.id, { x, y, w: sz.w, h: sz.h })
+    })
+
+    const notes = nodes.filter((n) => n.type === 'note')
+    const notePos = placeNotesNearTargets(
+      notes,
+      placedBoxes,
+      edges,
+      rightColX + 260,
+      centerStartY
+    )
+
+    return nodes.map((n) => {
+      const p = posMap.get(n.id)
+      const sz = sizeMap.get(n.id)
+      if (p && sz) {
+        return {
+          ...n,
+          position: p,
+          data: {
+            ...n.data,
+            width: sz.w,
+            height: sz.h,
+          },
+        }
+      }
+      const np = notePos.get(n.id)
+      if (np) return { ...n, position: np }
+      return n
     })
   }
 

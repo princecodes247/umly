@@ -21,6 +21,7 @@ import {
 import { parseDiagramJson } from '../../lib/exportDiagram'
 import { parseDrawioXml } from '../../lib/importDrawio'
 import { parsePlantUml } from '../../lib/importPlantUml'
+import { parseMermaid } from '../../lib/importMermaid'
 import { DIAGRAM_TEMPLATES } from '../../data/templates'
 
 interface NewDiagramModalProps {
@@ -104,14 +105,18 @@ export const NewDiagramModal: React.FC<NewDiagramModalProps> = ({
   const [title, setTitle] = useState('New Use Case Diagram')
   const [selectedType, setSelectedType] = useState<DiagramType>('use_case')
   const [selectedTemplate, setSelectedTemplate] = useState<string>('blank')
-  const [showPlantUmlPaste, setShowPlantUmlPaste] = useState(false)
-  const [plantUmlText, setPlantUmlText] = useState('')
+  const [showCodePaste, setShowCodePaste] = useState(false)
+  const [pastedCode, setPastedCode] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const plantUmlPreview = useMemo(() => {
-    if (!plantUmlText.trim()) return null
-    return parsePlantUml(plantUmlText)
-  }, [plantUmlText])
+  const codePreview = useMemo(() => {
+    if (!pastedCode.trim()) return null
+    const mermaid = parseMermaid(pastedCode)
+    if (mermaid) return { syntax: 'Mermaid' as const, ...mermaid }
+    const plantuml = parsePlantUml(pastedCode)
+    if (plantuml) return { syntax: 'PlantUML' as const, ...plantuml }
+    return null
+  }, [pastedCode])
 
   if (!isOpen) return null
 
@@ -142,6 +147,33 @@ export const NewDiagramModal: React.FC<NewDiagramModalProps> = ({
     reader.onload = async (event) => {
       try {
         const text = event.target?.result as string
+        const isMermaid =
+          /\.(mmd|mermaid)$/i.test(file.name) ||
+          /^(?:---[\s\S]*?---\s*\n)?\s*(?:flowchart|graph|erDiagram|classDiagram)\b/i.test(
+            text.trimStart()
+          )
+
+        if (isMermaid) {
+          const fileTitle = file.name.replace(/\.(mmd|mermaid|txt)$/i, '')
+          const imported = parseMermaid(text, fileTitle)
+          if (imported && imported.nodes.length > 0) {
+            const draft = createDiagramDraft(
+              imported.title,
+              imported.diagramType
+            )
+            draft.nodes = imported.nodes
+            draft.edges = imported.edges
+            saveDiagramDraft(draft)
+            onClose()
+            onCreated(draft.id)
+            return
+          }
+          alert(
+            'Could not import Mermaid file. Please ensure it contains valid flowchart, ER, or class diagram syntax.'
+          )
+          return
+        }
+
         const isPlantUml =
           /\.(puml|plantuml|iuml)$/i.test(file.name) ||
           /@startuml/i.test(text)
@@ -231,15 +263,14 @@ export const NewDiagramModal: React.FC<NewDiagramModalProps> = ({
     reader.readAsText(file)
   }
 
-  const handleImportPlantUml = () => {
-    const imported = parsePlantUml(plantUmlText)
-    if (!imported || imported.nodes.length === 0) return
-    const draft = createDiagramDraft(imported.title, imported.diagramType)
-    draft.nodes = imported.nodes
-    draft.edges = imported.edges
+  const handleImportCode = () => {
+    if (!codePreview || codePreview.nodes.length === 0) return
+    const draft = createDiagramDraft(codePreview.title, codePreview.diagramType)
+    draft.nodes = codePreview.nodes
+    draft.edges = codePreview.edges
     saveDiagramDraft(draft)
-    setPlantUmlText('')
-    setShowPlantUmlPaste(false)
+    setPastedCode('')
+    setShowCodePaste(false)
     onClose()
     onCreated(draft.id)
   }
@@ -296,14 +327,14 @@ export const NewDiagramModal: React.FC<NewDiagramModalProps> = ({
                       Import File
                     </div>
                     <div className="text-[11px] text-[var(--text-tertiary)] truncate">
-                      .umly.json, .drawio, .puml
+                      .umly.json, .drawio, .puml, .mmd
                     </div>
                   </div>
                 </div>
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".json,application/json,.drawio,.xml,text/xml,application/xml,.puml,.plantuml,.iuml"
+                  accept=".json,application/json,.drawio,.xml,text/xml,application/xml,.puml,.plantuml,.iuml,.mmd,.mermaid"
                   className="hidden"
                   onChange={handleFileImport}
                 />
@@ -311,9 +342,9 @@ export const NewDiagramModal: React.FC<NewDiagramModalProps> = ({
 
               <button
                 type="button"
-                onClick={() => setShowPlantUmlPaste((v) => !v)}
+                onClick={() => setShowCodePaste((v) => !v)}
                 className={`flex items-center justify-between p-3 rounded-[6px] border border-dashed transition-all cursor-pointer group text-left ${
-                  showPlantUmlPaste
+                  showCodePaste
                     ? 'border-[var(--primary-btn)] bg-[var(--selection-bg)]'
                     : 'border-[var(--border-default)] bg-[var(--bg-secondary)]/50 hover:bg-[var(--hover-bg)] hover:border-[var(--primary-btn)]'
                 }`}
@@ -324,46 +355,48 @@ export const NewDiagramModal: React.FC<NewDiagramModalProps> = ({
                   </div>
                   <div className="min-w-0">
                     <div className="font-semibold text-xs text-[var(--text-primary)] truncate">
-                      Paste PlantUML
+                      Paste Mermaid / PlantUML
                     </div>
                     <div className="text-[11px] text-[var(--text-tertiary)] truncate">
-                      Class, ER, or Use Case code
+                      DFD, ER, Class, or Use Case code
                     </div>
                   </div>
                 </div>
               </button>
             </div>
 
-            {showPlantUmlPaste && (
+            {showCodePaste && (
               <div className="p-3 rounded-[6px] border border-[var(--border-default)] bg-[var(--bg-secondary)]/60 space-y-2.5">
                 <textarea
-                  value={plantUmlText}
-                  onChange={(e) => setPlantUmlText(e.target.value)}
+                  value={pastedCode}
+                  onChange={(e) => setPastedCode(e.target.value)}
                   rows={6}
-                  placeholder={`@startuml\nclass User {\n  -id: string\n  +login(): boolean\n}\nclass Order {\n  -total: number\n}\nUser "1" --> "0..*" Order : places\n@enduml`}
+                  placeholder={`flowchart LR\n  C[Customer] -->|Order Request| P1([1.0 Validate Order])\n  P1 -->|New Order| D1[(D1: Orders)]\n\nOr paste @startuml ... @enduml`}
                   className="w-full px-3 py-2 rounded-[5px] border border-[var(--border-default)] bg-[var(--bg-primary)] text-[var(--text-primary)] font-mono text-[11px] leading-relaxed focus:outline-none focus:border-[var(--primary-btn)] resize-y"
                 />
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-mono text-[var(--text-secondary)]">
-                    {plantUmlPreview
-                      ? `Detected ${
-                          plantUmlPreview.diagramType === 'er'
-                            ? 'ER'
-                            : plantUmlPreview.diagramType === 'class'
-                              ? 'Class'
-                              : 'Use Case'
-                        } · ${plantUmlPreview.nodes.length} nodes · ${plantUmlPreview.edges.length} links`
-                      : plantUmlText.trim()
-                        ? 'No recognized PlantUML elements found yet'
-                        : 'Supports Class, ER, and Use Case PlantUML syntax'}
+                    {codePreview
+                      ? `Detected ${codePreview.syntax} ${
+                          codePreview.diagramType === 'dfd'
+                            ? 'DFD'
+                            : codePreview.diagramType === 'er'
+                              ? 'ER'
+                              : codePreview.diagramType === 'class'
+                                ? 'Class'
+                                : 'Use Case'
+                        } · ${codePreview.nodes.length} nodes · ${codePreview.edges.length} links`
+                      : pastedCode.trim()
+                        ? 'No recognized Mermaid or PlantUML elements found yet'
+                        : 'Supports Mermaid (DFD flowchart, ER, Class) & PlantUML'}
                   </span>
                   <button
                     type="button"
-                    disabled={!plantUmlPreview || plantUmlPreview.nodes.length === 0}
-                    onClick={handleImportPlantUml}
+                    disabled={!codePreview || codePreview.nodes.length === 0}
+                    onClick={handleImportCode}
                     className="notion-btn notion-btn-primary px-3.5 py-1.5 text-xs disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    Import PlantUML
+                    Import Diagram
                   </button>
                 </div>
               </div>
