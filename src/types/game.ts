@@ -113,6 +113,7 @@ export interface UmlEdgeData {
   sourceRowId?: string
   targetRowId?: string
   labelT?: number
+  labelOffset?: { x: number; y: number }
   [key: string]: unknown
 }
 

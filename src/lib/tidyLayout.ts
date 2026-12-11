@@ -99,16 +99,133 @@ function computeStructuredNodeSize(node: Node): { w: number; h: number } {
   return { w: box.w, h: box.h }
 }
 
+function segmentIntersectsRect(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  r: BoxRect,
+  pad = 14
+): boolean {
+  const left = r.x - pad
+  const right = r.x + r.w + pad
+  const top = r.y - pad
+  const bottom = r.y + r.h + pad
+
+  let t0 = 0
+  let t1 = 1
+  const dx = x2 - x1
+  const dy = y2 - y1
+
+  const clip = (p: number, q: number): boolean => {
+    if (p === 0) return q >= 0
+    const rVal = q / p
+    if (p < 0) {
+      if (rVal > t1) return false
+      if (rVal > t0) t0 = rVal
+    } else {
+      if (rVal < t0) return false
+      if (rVal < t1) t1 = rVal
+    }
+    return true
+  }
+
+  return (
+    clip(-dx, x1 - left) &&
+    clip(dx, right - x1) &&
+    clip(-dy, y1 - top) &&
+    clip(dy, bottom - y1)
+  )
+}
+
+function findClearCorridorY(
+  preferredY: number,
+  boxes: BoxRect[],
+  usedLanes: number[],
+  laneStep = 18
+): number {
+  const isClear = (y: number) =>
+    !boxes.some((b) => y >= b.y - 14 && y <= b.y + b.h + 14) &&
+    !usedLanes.some((ly) => Math.abs(ly - y) < laneStep - 2)
+
+  if (isClear(preferredY)) return Math.round(preferredY)
+  for (let i = 1; i <= 14; i++) {
+    const up = preferredY - i * laneStep
+    if (isClear(up)) return Math.round(up)
+    const down = preferredY + i * laneStep
+    if (isClear(down)) return Math.round(down)
+  }
+  return Math.round(preferredY)
+}
+
+function evalPointAlongPolyline(
+  pts: Array<{ x: number; y: number }>,
+  t: number
+): { x: number; y: number } {
+  if (pts.length === 0) return { x: 0, y: 0 }
+  if (pts.length === 1) return pts[0]
+  let total = 0
+  const segLens: number[] = []
+  for (let i = 0; i < pts.length - 1; i++) {
+    const len = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y)
+    segLens.push(len)
+    total += len
+  }
+  if (total === 0) return pts[0]
+  let rem = total * t
+  for (let i = 0; i < segLens.length; i++) {
+    const len = segLens[i]
+    if (rem <= len || i === segLens.length - 1) {
+      const f = len > 0 ? Math.max(0, Math.min(1, rem / len)) : 0.5
+      return {
+        x: pts[i].x + (pts[i + 1].x - pts[i].x) * f,
+        y: pts[i].y + (pts[i + 1].y - pts[i].y) * f,
+      }
+    }
+    rem -= len
+  }
+  return pts[0]
+}
+
 /**
  * Recomputes optimal sourceHandle / targetHandle connections for edges after nodes
  * have been repositioned/resized, distributing multiple connections cleanly along
- * each side via anchor offsets, and separating parallel/bidirectional edges.
+ * each side via anchor offsets, routing around intermediate node obstacles, and
+ * choosing collision-free label positions.
  */
 export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
   const nodeMap = new Map(tidiedNodes.map((n) => [n.id, n]))
+  const allBoxes = new Map<string, BoxRect>()
+  tidiedNodes.forEach((n) => {
+    if (n.type !== 'boundary' && !n.hidden) {
+      allBoxes.set(n.id, getNodeBox(n))
+    }
+  })
 
-  // 1. Pick natural facing ports (no weird port-rotation loops)
-  const resolved = edges.map((edge) => {
+  // Group parallel/bidirectional edges between the same pair
+  const pairGroups = new Map<string, string[]>()
+  for (const edge of edges) {
+    const key =
+      edge.source <= edge.target
+        ? `${edge.source}::${edge.target}`
+        : `${edge.target}::${edge.source}`
+    const list = pairGroups.get(key) || []
+    list.push(edge.id)
+    pairGroups.set(key, list)
+  }
+
+  // 1. Pick ports & detect obstacle-blocked edges that need corridor routing
+  const usedCorridorLanes: number[] = []
+  interface EdgePlan {
+    edge: Edge
+    sourcePos: Position
+    targetPos: Position
+    waypoints?: Array<{ x: number; y: number }>
+    routingStyle: 'straight' | 'orthogonal' | 'bezier'
+    curveOffset?: { x: number; y: number }
+  }
+
+  const plans: EdgePlan[] = edges.map((edge) => {
     const sNode = nodeMap.get(edge.source)
     const tNode = nodeMap.get(edge.target)
     if (!sNode || !tNode) {
@@ -116,13 +233,16 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
         edge,
         sourcePos: Position.Right,
         targetPos: Position.Left,
+        routingStyle: 'straight',
       }
     }
+
     const sBox = getNodeBox(sNode)
     const tBox = getNodeBox(tNode)
     const dx = tBox.cx - sBox.cx
     const dy = tBox.cy - sBox.cy
-    const sourcePos =
+
+    const naturalSourcePos =
       Math.abs(dx) >= Math.abs(dy) * 1.1
         ? dx >= 0
           ? Position.Right
@@ -130,7 +250,7 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
         : dy >= 0
           ? Position.Bottom
           : Position.Top
-    const targetPos =
+    const naturalTargetPos =
       Math.abs(dx) >= Math.abs(dy) * 1.1
         ? dx >= 0
           ? Position.Left
@@ -138,7 +258,83 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
         : dy >= 0
           ? Position.Top
           : Position.Bottom
-    return { edge, sourcePos, targetPos }
+
+    const pairKey =
+      edge.source <= edge.target
+        ? `${edge.source}::${edge.target}`
+        : `${edge.target}::${edge.source}`
+    const group = pairGroups.get(pairKey) || []
+
+    if (group.length > 1) {
+      const idx = group.indexOf(edge.id)
+      const [aId, bId] =
+        edge.source <= edge.target
+          ? [edge.source, edge.target]
+          : [edge.target, edge.source]
+      const aBox = getNodeBox(nodeMap.get(aId)!)
+      const bBox = getNodeBox(nodeMap.get(bId)!)
+      const cdx = bBox.cx - aBox.cx
+      const cdy = bBox.cy - aBox.cy
+      const clen = Math.hypot(cdx, cdy) || 1
+      const spread = (idx - (group.length - 1) / 2) * 34
+      const nx = -cdy / clen
+      const ny = cdx / clen
+      return {
+        edge,
+        sourcePos: naturalSourcePos,
+        targetPos: naturalTargetPos,
+        routingStyle: 'bezier',
+        curveOffset: {
+          x: Math.round(nx * spread),
+          y: Math.round(ny * spread),
+        },
+      }
+    }
+
+    // Check if a direct straight line intersects any other node's box
+    const otherBoxes: BoxRect[] = []
+    for (const [nid, b] of allBoxes) {
+      if (nid !== edge.source && nid !== edge.target) {
+        otherBoxes.push(b)
+      }
+    }
+
+    const blockedByNode = otherBoxes.some((b) =>
+      segmentIntersectsRect(sBox.cx, sBox.cy, tBox.cx, tBox.cy, b, 14)
+    )
+
+    if (blockedByNode) {
+      // Route via the nearest clear horizontal corridor between sBox and tBox
+      const midY = (sBox.cy + tBox.cy) / 2
+      const corridorY = findClearCorridorY(
+        midY,
+        Array.from(allBoxes.values()),
+        usedCorridorLanes,
+        18
+      )
+      usedCorridorLanes.push(corridorY)
+
+      const sPos = corridorY >= sBox.cy ? Position.Bottom : Position.Top
+      const tPos = corridorY >= tBox.cy ? Position.Top : Position.Bottom
+
+      return {
+        edge,
+        sourcePos: sPos,
+        targetPos: tPos,
+        routingStyle: 'orthogonal',
+        waypoints: [
+          { x: Math.round(sBox.cx), y: corridorY },
+          { x: Math.round(tBox.cx), y: corridorY },
+        ],
+      }
+    }
+
+    return {
+      edge,
+      sourcePos: naturalSourcePos,
+      targetPos: naturalTargetPos,
+      routingStyle: 'straight',
+    }
   })
 
   // 2. Group attachments per (nodeId, side) and sort by opposite node's perpendicular coord
@@ -146,32 +342,32 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
     string,
     Array<{ edgeId: string; isSource: boolean; otherCoord: number }>
   >()
-  for (const item of resolved) {
-    const sNode = nodeMap.get(item.edge.source)
-    const tNode = nodeMap.get(item.edge.target)
+  for (const plan of plans) {
+    const sNode = nodeMap.get(plan.edge.source)
+    const tNode = nodeMap.get(plan.edge.target)
     if (!sNode || !tNode) continue
     const sBox = getNodeBox(sNode)
     const tBox = getNodeBox(tNode)
 
-    const sKey = `${item.edge.source}::${item.sourcePos}`
+    const sKey = `${plan.edge.source}::${plan.sourcePos}`
     const sList = sideBuckets.get(sKey) || []
     sList.push({
-      edgeId: item.edge.id,
+      edgeId: plan.edge.id,
       isSource: true,
       otherCoord:
-        item.sourcePos === Position.Top || item.sourcePos === Position.Bottom
+        plan.sourcePos === Position.Top || plan.sourcePos === Position.Bottom
           ? tBox.cx
           : tBox.cy,
     })
     sideBuckets.set(sKey, sList)
 
-    const tKey = `${item.edge.target}::${item.targetPos}`
+    const tKey = `${plan.edge.target}::${plan.targetPos}`
     const tList = sideBuckets.get(tKey) || []
     tList.push({
-      edgeId: item.edge.id,
+      edgeId: plan.edge.id,
       isSource: false,
       otherCoord:
-        item.targetPos === Position.Top || item.targetPos === Position.Bottom
+        plan.targetPos === Position.Top || plan.targetPos === Position.Bottom
           ? sBox.cx
           : sBox.cy,
     })
@@ -193,22 +389,19 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
     })
   }
 
-  // 3. Group parallel/bidirectional edges between the same pair
-  const pairGroups = new Map<string, string[]>()
-  for (const edge of edges) {
-    const key =
-      edge.source <= edge.target
-        ? `${edge.source}::${edge.target}`
-        : `${edge.target}::${edge.source}`
-    const list = pairGroups.get(key) || []
-    list.push(edge.id)
-    pairGroups.set(key, list)
-  }
+  // 3. Place edge labels at collision-free `labelT` positions along each path
+  const placedLabels: BoxRect[] = []
+  const nodeBoxesArr = Array.from(allBoxes.values())
 
-  return resolved.map(({ edge, sourcePos, targetPos }) => {
+  return plans.map((plan) => {
+    const { edge, sourcePos, targetPos, waypoints, routingStyle, curveOffset } =
+      plan
     const sNode = nodeMap.get(edge.source)
     const tNode = nodeMap.get(edge.target)
     if (!sNode || !tNode) return edge
+
+    const sBox = getNodeBox(sNode)
+    const tBox = getNodeBox(tNode)
 
     const nextData = { ...(edge.data || {}) } as Record<string, unknown>
     delete nextData.orthogonalOffset
@@ -217,70 +410,119 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
     delete nextData.sourceAnchorOffset
     delete nextData.targetAnchorOffset
     delete nextData.labelT
+    delete nextData.labelOffset
 
     const sOff = sourceOffsets.get(edge.id)
     const tOff = targetOffsets.get(edge.id)
     if (sOff) nextData.sourceAnchorOffset = sOff
     if (tOff) nextData.targetAnchorOffset = tOff
+    nextData.routingStyle = routingStyle
+    if (curveOffset) nextData.curveOffset = curveOffset
+    if (waypoints && waypoints.length > 0) {
+      nextData.waypoints = waypoints
+    }
 
-    const pairKey =
-      edge.source <= edge.target
-        ? `${edge.source}::${edge.target}`
-        : `${edge.target}::${edge.source}`
-    const group = pairGroups.get(pairKey) || []
+    const labelText = String(nextData.label || '').trim()
+    if (labelText) {
+      const estW = Math.min(156, Math.max(64, labelText.length * 6.2 + 16))
+      const estLines = Math.max(1, Math.ceil((labelText.length * 6.2) / 140))
+      const estH = estLines * 15 + 10
 
-    const sBox = getNodeBox(sNode)
-    const tBox = getNodeBox(tNode)
-    const absDx = Math.abs(tBox.cx - sBox.cx)
-    const absDy = Math.abs(tBox.cy - sBox.cy)
+      const sx =
+        sourcePos === Position.Left
+          ? sBox.x
+          : sourcePos === Position.Right
+            ? sBox.x + sBox.w
+            : sBox.cx + (sOff ?? 0) * sBox.w
+      const sy =
+        sourcePos === Position.Top
+          ? sBox.y
+          : sourcePos === Position.Bottom
+            ? sBox.y + sBox.h
+            : sBox.cy + (sOff ?? 0) * sBox.h
+      const tx =
+        targetPos === Position.Left
+          ? tBox.x
+          : targetPos === Position.Right
+            ? tBox.x + tBox.w
+            : tBox.cx + (tOff ?? 0) * tBox.w
+      const ty =
+        targetPos === Position.Top
+          ? tBox.y
+          : targetPos === Position.Bottom
+            ? tBox.y + tBox.h
+            : tBox.cy + (tOff ?? 0) * tBox.h
 
-    if (group.length > 1) {
-      const idx = group.indexOf(edge.id)
-      const [aId, bId] =
-        edge.source <= edge.target
-          ? [edge.source, edge.target]
-          : [edge.target, edge.source]
-      const aBox = getNodeBox(nodeMap.get(aId)!)
-      const bBox = getNodeBox(nodeMap.get(bId)!)
-      const cdx = bBox.cx - aBox.cx
-      const cdy = bBox.cy - aBox.cy
-      const clen = Math.hypot(cdx, cdy) || 1
-      const spread = (idx - (group.length - 1) / 2) * 34
-      const nx = -cdy / clen
-      const ny = cdx / clen
-      nextData.routingStyle = 'bezier'
-      nextData.curveOffset = {
-        x: Math.round(nx * spread),
-        y: Math.round(ny * spread),
-      }
-      // Stagger labels along parallel/bidirectional curves so they never collide
-      const labelSlots = [0.34, 0.66, 0.5]
-      nextData.labelT = labelSlots[idx % labelSlots.length]
-    } else if (
-      nextData.relationshipType === 'data_flow' &&
-      absDx > 340 &&
-      absDy > 120
-    ) {
-      // Long cross-tier DFD flows route cleanly along orthogonal channels
-      nextData.routingStyle = 'orthogonal'
-      const bucketIdx = Array.from(sideBuckets.values()).findIndex((b) =>
-        b.some((x) => x.edgeId === edge.id)
-      )
-      const slots = [0.32, 0.68, 0.5, 0.38, 0.62]
-      nextData.labelT = slots[Math.abs(bucketIdx) % slots.length]
-      nextData.orthogonalOffset = ((Math.abs(bucketIdx) % 5) - 2) * 18
-    } else {
-      nextData.routingStyle = 'straight'
-      if (sOff !== undefined || tOff !== undefined) {
-        const bucket =
-          sideBuckets.get(`${edge.source}::${sourcePos}`) ||
-          sideBuckets.get(`${edge.target}::${targetPos}`) ||
-          []
-        const bIdx = bucket.findIndex((x) => x.edgeId === edge.id)
-        if (bucket.length > 1 && bIdx >= 0) {
-          const slots = [0.34, 0.66, 0.44, 0.58, 0.3]
-          nextData.labelT = slots[bIdx % slots.length]
+      const pathPts = waypoints
+        ? [{ x: sx, y: sy }, ...waypoints, { x: tx, y: ty }]
+        : curveOffset
+          ? [
+              { x: sx, y: sy },
+              {
+                x: (sx + tx) / 2 + curveOffset.x,
+                y: (sy + ty) / 2 + curveOffset.y,
+              },
+              { x: tx, y: ty },
+            ]
+          : [
+              { x: sx, y: sy },
+              { x: tx, y: ty },
+            ]
+
+      let chosenT = 0.5
+      let chosenOffset: { x: number; y: number } | null = null
+      let chosenBox: BoxRect | null = null
+
+      const allCandidateTs = [0.5, 0.35, 0.65, 0.24, 0.76, 0.18, 0.82, 0.42, 0.58]
+      const nudgeOffsets = [
+        { x: 0, y: 0 },
+        { x: 0, y: -26 },
+        { x: 0, y: 26 },
+        { x: -56, y: -20 },
+        { x: 56, y: 20 },
+        { x: 0, y: -48 },
+        { x: 0, y: 48 },
+        { x: -84, y: 0 },
+        { x: 84, y: 0 },
+      ]
+
+      outer: for (const nudge of nudgeOffsets) {
+        for (const candT of allCandidateTs) {
+          const pt = evalPointAlongPolyline(pathPts, candT)
+          const candBox: BoxRect = {
+            x: pt.x + nudge.x - estW / 2,
+            y: pt.y + nudge.y - estH / 2,
+            w: estW,
+            h: estH,
+          }
+          const hitsNode = nodeBoxesArr.some((nb) => rectsOverlap(candBox, nb, 8))
+          const hitsLabel = placedLabels.some((lb) =>
+            rectsOverlap(candBox, lb, 8)
+          )
+          if (!hitsNode && !hitsLabel) {
+            chosenT = candT
+            chosenOffset = nudge.x !== 0 || nudge.y !== 0 ? nudge : null
+            chosenBox = candBox
+            break outer
+          }
         }
+      }
+
+      if (!chosenBox) {
+        const pt = evalPointAlongPolyline(pathPts, 0.5)
+        chosenBox = {
+          x: pt.x - estW / 2,
+          y: pt.y - estH / 2,
+          w: estW,
+          h: estH,
+        }
+      }
+      placedLabels.push(chosenBox)
+      if (chosenT !== 0.5) {
+        nextData.labelT = chosenT
+      }
+      if (chosenOffset) {
+        nextData.labelOffset = chosenOffset
       }
     }
 
@@ -573,25 +815,31 @@ export function computeTidyLayout(nodes: Node[], edges: Edge[]): Node[] {
     const posMap = new Map<string, { x: number; y: number }>()
     const placedBoxes = new Map<string, BoxRect>()
 
-    // 3-Tier Sandwich DFD Layout with generous label channels:
-    // Top Row    (y = 60)  : External Entities (ordered by primary connected Process X)
-    // Middle Row (y = 380) : Processes 1.0 .. N.0 in a clean horizontal band
-    // Bottom Row (y = 680) : Data Stores D1 .. DN (ordered by primary connected Process X)
-    const procGap = 150
-    const procY = 380
-    let procCursorX = 120
+    // 2D Multi-Row Clustered DFD Layout:
+    // Processes form 1–2 spacious rows; Data Stores sit in the middle/bottom bands;
+    // External Entities sit on the outer Left / Top / Right perimeter nearest their primary Process.
+    const procCols =
+      processes.length <= 3 ? Math.max(1, processes.length) : Math.ceil(processes.length / 2)
+    const colPitch = 400
+    const startProcX = 360
+    const row0Y = 280
+    const row1Y = 720
 
-    processes.forEach((p) => {
+    processes.forEach((p, idx) => {
+      const col = idx % procCols
+      const row = Math.floor(idx / procCols)
       const sz = sizeMap.get(p.id)!
-      const x = Math.round(procCursorX)
-      const y = Math.round(procY - sz.h / 2)
-      procCursorX += sz.w + procGap
+      const x = Math.round(startProcX + col * colPitch - sz.w / 2)
+      const y = Math.round((row === 0 ? row0Y : row1Y) - sz.h / 2)
       posMap.set(p.id, { x, y })
       placedBoxes.set(p.id, { x, y, w: sz.w, h: sz.h })
     })
 
-    const primaryConnectedX = (nodeId: string, fallback: number): number => {
-      const xs: number[] = []
+    const maxProcX = startProcX + Math.max(0, procCols - 1) * colPitch
+    const hasTwoProcRows = processes.length > procCols
+
+    const getConnectedProcStats = (nodeId: string, fallbackX: number) => {
+      const pts: Array<{ x: number; y: number }> = []
       for (const e of edges) {
         const otherId =
           e.source === nodeId
@@ -602,65 +850,113 @@ export function computeTidyLayout(nodes: Node[], edges: Edge[]): Node[] {
         if (!otherId) continue
         const box = placedBoxes.get(otherId)
         if (box) {
-          xs.push(box.x + box.w / 2)
+          pts.push({ x: box.x + box.w / 2, y: box.y + box.h / 2 })
         }
       }
-      if (xs.length === 0) return fallback
-      xs.sort((a, b) => a - b)
-      const minX = xs[0]
+      if (pts.length === 0) {
+        return { minX: fallbackX, avgX: fallbackX, avgY: row0Y }
+      }
+      const xs = pts.map((p) => p.x).sort((a, b) => a - b)
       const avgX = xs.reduce((s, v) => s + v, 0) / xs.length
-      return minX * 0.7 + avgX * 0.3
+      const avgY = pts.reduce((s, p) => s + p.y, 0) / pts.length
+      return { minX: xs[0], avgX, avgY }
     }
 
-    // Top Row: External Entities
-    const extsOrdered = externals
-      .map((ext, idx) => ({
-        ext,
-        desiredCx: primaryConnectedX(ext.id, 160 + idx * 240),
-      }))
-      .sort((a, b) => a.desiredCx - b.desiredCx)
+    // Place Data Stores into Middle Band (between Row 0 & Row 1) and Bottom Band
+    const middleStores: Array<{ st: Node; desiredCx: number; storeId: string }> = []
+    const bottomStores: Array<{ st: Node; desiredCx: number; storeId: string }> = []
 
-    let extCursorX = 80
-    extsOrdered.forEach(({ ext, desiredCx }) => {
+    stores.forEach((st, idx) => {
+      const stats = getConnectedProcStats(st.id, startProcX + idx * 240)
+      const desiredCx = stats.minX * 0.6 + stats.avgX * 0.4
+      const storeId = String((st.data as Partial<UmlNodeData>)?.dataStoreId || st.id)
+      if (hasTwoProcRows && stats.avgY < (row0Y + row1Y) / 2 + 40 && middleStores.length < 3) {
+        middleStores.push({ st, desiredCx, storeId })
+      } else {
+        bottomStores.push({ st, desiredCx, storeId })
+      }
+    })
+
+    const placeStoreRow = (
+      list: Array<{ st: Node; desiredCx: number; storeId: string }>,
+      y: number
+    ) => {
+      list.sort((a, b) =>
+        Math.abs(a.desiredCx - b.desiredCx) > 25
+          ? a.desiredCx - b.desiredCx
+          : a.storeId.localeCompare(b.storeId, undefined, { numeric: true })
+      )
+      let cursorX = startProcX - 100
+      list.forEach(({ st, desiredCx }) => {
+        const sz = sizeMap.get(st.id)!
+        const x = Math.round(Math.max(cursorX, desiredCx - sz.w / 2))
+        cursorX = x + sz.w + 90
+        posMap.set(st.id, { x, y })
+        placedBoxes.set(st.id, { x, y, w: sz.w, h: sz.h })
+      })
+    }
+
+    placeStoreRow(middleStores, 495)
+    placeStoreRow(bottomStores, hasTwoProcRows ? 920 : 520)
+
+    // Place External Entities on the outer Left / Top / Right perimeter nearest their connected Process
+    const leftExts: Array<{ ext: Node; desiredY: number }> = []
+    const rightExts: Array<{ ext: Node; desiredY: number }> = []
+    const topExts: Array<{ ext: Node; desiredX: number }> = []
+
+    externals.forEach((ext, idx) => {
+      const stats = getConnectedProcStats(ext.id, startProcX + idx * 240)
+      if (stats.avgX <= startProcX + 120) {
+        leftExts.push({ ext, desiredY: stats.avgY })
+      } else if (stats.avgX >= maxProcX - 120 && procCols >= 2) {
+        rightExts.push({ ext, desiredY: stats.avgY })
+      } else {
+        topExts.push({ ext, desiredX: stats.minX * 0.6 + stats.avgX * 0.4 })
+      }
+    })
+
+    leftExts.sort((a, b) => a.desiredY - b.desiredY)
+    let leftCursorY = 120
+    leftExts.forEach(({ ext, desiredY }) => {
       const sz = sizeMap.get(ext.id)!
-      const x = Math.round(Math.max(extCursorX, desiredCx - sz.w / 2))
-      const y = 60
-      extCursorX = x + sz.w + 90
+      const x = 40
+      const y = Math.round(Math.max(leftCursorY, desiredY - sz.h / 2))
+      leftCursorY = y + sz.h + 90
       posMap.set(ext.id, { x, y })
       placedBoxes.set(ext.id, { x, y, w: sz.w, h: sz.h })
     })
 
-    // Bottom Row: Data Stores
-    const storesOrdered = stores
-      .map((st, idx) => ({
-        st,
-        desiredCx: primaryConnectedX(st.id, 160 + idx * 240),
-        storeId: String((st.data as Partial<UmlNodeData>)?.dataStoreId || st.id),
-      }))
-      .sort((a, b) =>
-        Math.abs(a.desiredCx - b.desiredCx) > 20
-          ? a.desiredCx - b.desiredCx
-          : a.storeId.localeCompare(b.storeId, undefined, { numeric: true })
-      )
+    rightExts.sort((a, b) => a.desiredY - b.desiredY)
+    let rightCursorY = 120
+    const rightExtX = Math.round(maxProcX + 200)
+    rightExts.forEach(({ ext, desiredY }) => {
+      const sz = sizeMap.get(ext.id)!
+      const x = rightExtX
+      const y = Math.round(Math.max(rightCursorY, desiredY - sz.h / 2))
+      rightCursorY = y + sz.h + 90
+      posMap.set(ext.id, { x, y })
+      placedBoxes.set(ext.id, { x, y, w: sz.w, h: sz.h })
+    })
 
-    let storeCursorX = 80
-    storesOrdered.forEach(({ st, desiredCx }) => {
-      const sz = sizeMap.get(st.id)!
-      const x = Math.round(Math.max(storeCursorX, desiredCx - sz.w / 2))
-      const y = 680
-      storeCursorX = x + sz.w + 90
-      posMap.set(st.id, { x, y })
-      placedBoxes.set(st.id, { x, y, w: sz.w, h: sz.h })
+    topExts.sort((a, b) => a.desiredX - b.desiredX)
+    let topCursorX = startProcX - 40
+    topExts.forEach(({ ext, desiredX }) => {
+      const sz = sizeMap.get(ext.id)!
+      const x = Math.round(Math.max(topCursorX, desiredX - sz.w / 2))
+      const y = 40
+      topCursorX = x + sz.w + 100
+      posMap.set(ext.id, { x, y })
+      placedBoxes.set(ext.id, { x, y, w: sz.w, h: sz.h })
     })
 
     const notes = nodes.filter((n) => n.type === 'note')
-    const maxRight = Math.max(procCursorX, extCursorX, storeCursorX) + 60
+    const maxRight = Math.max(rightExtX + 260, topCursorX + 40)
     const notePos = placeNotesNearTargets(
       notes,
       placedBoxes,
       edges,
       Math.round(maxRight),
-      procY
+      row0Y
     )
 
     return nodes.map((n) => {

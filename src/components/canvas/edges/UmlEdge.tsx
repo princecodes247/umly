@@ -582,7 +582,21 @@ export const UmlEdge = memo(
                 : 'var(--text-secondary)'
 
     // Stagger along the line segment if another edge midpoint or node overlaps the exact center
+    const customLabelOffset = data?.labelOffset as
+      | { x: number; y: number }
+      | undefined
     const { resolvedX, resolvedY } = useMemo(() => {
+      if (
+        customLabelOffset &&
+        typeof customLabelOffset.x === 'number' &&
+        typeof customLabelOffset.y === 'number'
+      ) {
+        return {
+          resolvedX: labelX + customLabelOffset.x,
+          resolvedY: labelY + customLabelOffset.y,
+        }
+      }
+
       const pointAt = (t: number) => ({
         x: sx + (tx - sx) * t,
         y: sy + (ty - sy) * t,
@@ -663,6 +677,7 @@ export const UmlEdge = memo(
       ty,
       labelX,
       labelY,
+      customLabelOffset,
       nodes,
       edges,
       id,
