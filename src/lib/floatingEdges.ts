@@ -23,8 +23,8 @@ export function getNodeBox(node: Node): BoxMetrics {
         : undefined
 
   const w =
-    customW ??
     node.measured?.width ??
+    customW ??
     (node.type === 'actor'
       ? 88
       : node.type === 'useCase'
@@ -41,8 +41,8 @@ export function getNodeBox(node: Node): BoxMetrics {
                   ? 148
                   : 150)
   const h =
-    customH ??
     node.measured?.height ??
+    customH ??
     (node.type === 'actor'
       ? 108
       : node.type === 'useCase'
@@ -255,11 +255,36 @@ export function getHandlePointAtOffset(
     anchorOffset !== 0
   ) {
     const clamped = Math.max(-0.42, Math.min(0.42, anchorOffset))
+    const isOval =
+      node.type === 'useCase' || node.type === 'dfdExternalEntity'
+
     if (pos === Position.Top || pos === Position.Bottom) {
-      return { x: box.cx + clamped * box.w, y: base.y, position: pos }
+      const x = box.cx + clamped * box.w
+      if (isOval) {
+        const u = Math.min(0.95, Math.abs(clamped * 2))
+        const ry = box.h / 2
+        const yOffset = ry * Math.sqrt(Math.max(0, 1 - u * u))
+        return {
+          x,
+          y: pos === Position.Top ? box.cy - yOffset : box.cy + yOffset,
+          position: pos,
+        }
+      }
+      return { x, y: base.y, position: pos }
     }
     if (pos === Position.Left || pos === Position.Right) {
-      return { x: base.x, y: box.cy + clamped * box.h, position: pos }
+      const y = box.cy + clamped * box.h
+      if (isOval) {
+        const v = Math.min(0.95, Math.abs(clamped * 2))
+        const rx = box.w / 2
+        const xOffset = rx * Math.sqrt(Math.max(0, 1 - v * v))
+        return {
+          x: pos === Position.Left ? box.cx - xOffset : box.cx + xOffset,
+          y,
+          position: pos,
+        }
+      }
+      return { x: base.x, y, position: pos }
     }
   }
 

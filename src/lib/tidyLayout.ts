@@ -329,11 +329,20 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
       }
     }
 
+    const relType = (edge.data as Partial<UmlEdgeData> | undefined)
+      ?.relationshipType
+    const useOrthogonalDefault =
+      relType === 'data_flow' ||
+      relType === 'er' ||
+      sNode.type === 'umlClass' ||
+      tNode.type === 'umlClass' ||
+      sNode.type === 'erEntity' ||
+      tNode.type === 'erEntity'
     return {
       edge,
       sourcePos: naturalSourcePos,
       targetPos: naturalTargetPos,
-      routingStyle: 'straight',
+      routingStyle: useOrthogonalDefault ? 'orthogonal' : 'straight',
     }
   })
 

@@ -200,9 +200,18 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
   )
 
   // Default routing style for edges ('straight' | 'orthogonal' | 'bezier')
+  const getDefaultRoutingForType = (
+    dt?: DiagramType
+  ): 'straight' | 'orthogonal' | 'bezier' =>
+    dt === 'dfd' || dt === 'er' || dt === 'class' ? 'orthogonal' : 'straight'
+
   const [defaultRoutingStyle, setDefaultRoutingStyle] = useState<
     'straight' | 'orthogonal' | 'bezier'
-  >('straight')
+  >(() =>
+    getDefaultRoutingForType(
+      puzzle?.diagramType || initialDraft?.type || 'use_case'
+    )
+  )
 
   // Modals & floating menus
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false)
@@ -422,6 +431,9 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
     if (puzzle) {
       setTitle(puzzle.title || 'Puzzle')
       setDiagramType(puzzle.diagramType || 'use_case')
+      setDefaultRoutingStyle(
+        getDefaultRoutingForType(puzzle.diagramType || 'use_case')
+      )
       setNodes(puzzle.initialNodes)
       setEdges(puzzle.initialEdges)
       pastRef.current = []
@@ -440,6 +452,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
     if (draft) {
       setTitle(draft.title)
       setDiagramType(draft.type || 'use_case')
+      setDefaultRoutingStyle(getDefaultRoutingForType(draft.type || 'use_case'))
       setNodes(draft.nodes)
       setEdges(draft.edges)
       pastRef.current = []

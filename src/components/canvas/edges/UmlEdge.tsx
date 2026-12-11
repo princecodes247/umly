@@ -122,7 +122,18 @@ export const UmlEdge = memo(
       return (idx - (pairEdges.length - 1) / 2) * 28
     }, [edges, source, target, id])
 
-    const routingStyle = data?.routingStyle || 'straight'
+    const defaultStyleForEdge =
+      data?.relationshipType === 'data_flow' ||
+      data?.relationshipType === 'er' ||
+      sourceNode?.type?.startsWith('dfd') ||
+      targetNode?.type?.startsWith('dfd') ||
+      sourceNode?.type === 'erEntity' ||
+      targetNode?.type === 'erEntity' ||
+      sourceNode?.type === 'umlClass' ||
+      targetNode?.type === 'umlClass'
+        ? 'orthogonal'
+        : 'straight'
+    const routingStyle = data?.routingStyle || defaultStyleForEdge
     const rawWaypoints = data?.waypoints
     const orthogonalOffset = data?.orthogonalOffset
     const curveOffset = data?.curveOffset
