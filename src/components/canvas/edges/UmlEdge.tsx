@@ -384,18 +384,24 @@ export const UmlEdge = memo(
       return getOrthogonalSegments(orthogonalPoints)
     }, [routingStyle, orthogonalPoints])
 
+    const labelT =
+      typeof data?.labelT === 'number' && data.labelT > 0.1 && data.labelT < 0.9
+        ? data.labelT
+        : 0.5
+
     const [edgePath, labelX, labelY, guideLinePath] = useMemo(() => {
-      const getPolylineMidpoint = (
+      const getPolylinePointAt = (
         segs: Array<{
           start: { x: number; y: number }
           end: { x: number; y: number }
           length: number
-        }>
+        }>,
+        fraction = 0.5
       ) => {
         if (segs.length === 0) return null
         const total = segs.reduce((acc, s) => acc + s.length, 0)
         if (total === 0) return segs[0].start
-        let rem = total / 2
+        let rem = total * fraction
         for (let i = 0; i < segs.length; i++) {
           const s = segs[i]
           if (rem <= s.length || i === segs.length - 1) {
@@ -412,9 +418,9 @@ export const UmlEdge = memo(
 
       if (routingStyle === 'orthogonal') {
         const path = pointsToSmoothSvgPath(orthogonalPoints, 8)
-        const mid = getPolylineMidpoint(orthogonalSegments)
-        const lx = mid ? mid.x : (sx + tx) / 2
-        const ly = mid ? mid.y : (sy + ty) / 2
+        const mid = getPolylinePointAt(orthogonalSegments, labelT)
+        const lx = mid ? mid.x : sx + (tx - sx) * labelT
+        const ly = mid ? mid.y : sy + (ty - sy) * labelT
         return [path, lx, ly, null]
       }
       if (routingStyle === 'bezier') {
@@ -423,7 +429,7 @@ export const UmlEdge = memo(
           const guide = curvePoints
             .map((p, i) => (i === 0 ? `M ${p.x} ${p.y}` : `L ${p.x} ${p.y}`))
             .join(' ')
-          const mid = getPolylineMidpoint(curveSegments)
+          const mid = getPolylinePointAt(curveSegments, labelT)
           const midIdx = Math.floor(curvePoints.length / 2)
           const lx = mid ? mid.x : curvePoints[midIdx].x
           const ly = mid ? mid.y : curvePoints[midIdx].y
@@ -445,7 +451,12 @@ export const UmlEdge = memo(
         targetX: tx,
         targetY: ty,
       })
-      return [path, lx, ly, null]
+      return [
+        path,
+        labelT !== 0.5 ? sx + (tx - sx) * labelT : lx,
+        labelT !== 0.5 ? sy + (ty - sy) * labelT : ly,
+        null,
+      ]
     }, [
       routingStyle,
       sx,
@@ -458,6 +469,7 @@ export const UmlEdge = memo(
       orthogonalSegments,
       curvePoints,
       curveSegments,
+      labelT,
     ])
 
     const allowedTypes = useMemo(
@@ -1834,7 +1846,7 @@ export const UmlEdge = memo(
                   style={{
                     color: selected ? 'var(--primary-btn)' : textColor,
                   }}
-                  className={`flex flex-col items-center justify-center px-2 py-0.5 rounded-[4px] bg-[var(--bg-primary)] border border-[var(--border-subtle)] font-mono text-[10px] font-medium leading-tight tracking-tight cursor-pointer transition-all whitespace-nowrap shadow-xs ${selected
+                  className={`flex flex-col items-center justify-center px-2 py-0.5 rounded-[4px] bg-[var(--bg-primary)] border border-[var(--border-subtle)] font-mono text-[10px] font-medium leading-tight tracking-tight cursor-pointer transition-all max-w-[148px] text-center whitespace-normal break-words shadow-xs ${selected
                     ? 'ring-2 ring-[var(--primary-btn)]/35 border-[var(--primary-btn)]'
                     : isHovered
                       ? 'border-[var(--border-strong)]'

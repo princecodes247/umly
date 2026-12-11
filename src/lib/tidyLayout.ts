@@ -99,67 +99,101 @@ function computeStructuredNodeSize(node: Node): { w: number; h: number } {
   return { w: box.w, h: box.h }
 }
 
-const ALL_PORTS: Position[] = [
-  Position.Top,
-  Position.Right,
-  Position.Bottom,
-  Position.Left,
-]
-
-function pickBestPort(
-  nodeId: string,
-  ux: number,
-  uy: number,
-  portUsage: Map<string, Map<Position, number>>
-): Position {
-  let counts = portUsage.get(nodeId)
-  if (!counts) {
-    counts = new Map<Position, number>()
-    portUsage.set(nodeId, counts)
-  }
-
-  const scoreFor = (pos: Position): number => {
-    switch (pos) {
-      case Position.Top:
-        return -uy
-      case Position.Right:
-        return ux
-      case Position.Bottom:
-        return uy
-      case Position.Left:
-        return -ux
-    }
-  }
-
-  let best = ALL_PORTS[0]
-  let bestCount = counts.get(best) ?? 0
-  let bestScore = scoreFor(best)
-
-  for (let i = 1; i < ALL_PORTS.length; i++) {
-    const pos = ALL_PORTS[i]
-    const c = counts.get(pos) ?? 0
-    const s = scoreFor(pos)
-    if (c < bestCount || (c === bestCount && s > bestScore)) {
-      best = pos
-      bestCount = c
-      bestScore = s
-    }
-  }
-
-  counts.set(best, bestCount + 1)
-  return best
-}
-
 /**
  * Recomputes optimal sourceHandle / targetHandle connections for edges after nodes
- * have been repositioned/resized, distributing connections across unused ports before
- * reusing any port, and clears stale manual routing overrides.
+ * have been repositioned/resized, distributing multiple connections cleanly along
+ * each side via anchor offsets, and separating parallel/bidirectional edges.
  */
 export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
   const nodeMap = new Map(tidiedNodes.map((n) => [n.id, n]))
-  const portUsage = new Map<string, Map<Position, number>>()
 
-  // Group edges by unordered node pair so parallel / bidirectional edges curve apart cleanly
+  // 1. Pick natural facing ports (no weird port-rotation loops)
+  const resolved = edges.map((edge) => {
+    const sNode = nodeMap.get(edge.source)
+    const tNode = nodeMap.get(edge.target)
+    if (!sNode || !tNode) {
+      return {
+        edge,
+        sourcePos: Position.Right,
+        targetPos: Position.Left,
+      }
+    }
+    const sBox = getNodeBox(sNode)
+    const tBox = getNodeBox(tNode)
+    const dx = tBox.cx - sBox.cx
+    const dy = tBox.cy - sBox.cy
+    const sourcePos =
+      Math.abs(dx) >= Math.abs(dy) * 1.1
+        ? dx >= 0
+          ? Position.Right
+          : Position.Left
+        : dy >= 0
+          ? Position.Bottom
+          : Position.Top
+    const targetPos =
+      Math.abs(dx) >= Math.abs(dy) * 1.1
+        ? dx >= 0
+          ? Position.Left
+          : Position.Right
+        : dy >= 0
+          ? Position.Top
+          : Position.Bottom
+    return { edge, sourcePos, targetPos }
+  })
+
+  // 2. Group attachments per (nodeId, side) and sort by opposite node's perpendicular coord
+  const sideBuckets = new Map<
+    string,
+    Array<{ edgeId: string; isSource: boolean; otherCoord: number }>
+  >()
+  for (const item of resolved) {
+    const sNode = nodeMap.get(item.edge.source)
+    const tNode = nodeMap.get(item.edge.target)
+    if (!sNode || !tNode) continue
+    const sBox = getNodeBox(sNode)
+    const tBox = getNodeBox(tNode)
+
+    const sKey = `${item.edge.source}::${item.sourcePos}`
+    const sList = sideBuckets.get(sKey) || []
+    sList.push({
+      edgeId: item.edge.id,
+      isSource: true,
+      otherCoord:
+        item.sourcePos === Position.Top || item.sourcePos === Position.Bottom
+          ? tBox.cx
+          : tBox.cy,
+    })
+    sideBuckets.set(sKey, sList)
+
+    const tKey = `${item.edge.target}::${item.targetPos}`
+    const tList = sideBuckets.get(tKey) || []
+    tList.push({
+      edgeId: item.edge.id,
+      isSource: false,
+      otherCoord:
+        item.targetPos === Position.Top || item.targetPos === Position.Bottom
+          ? sBox.cx
+          : sBox.cy,
+    })
+    sideBuckets.set(tKey, tList)
+  }
+
+  const sourceOffsets = new Map<string, number>()
+  const targetOffsets = new Map<string, number>()
+  for (const list of sideBuckets.values()) {
+    if (list.length <= 1) continue
+    list.sort((a, b) => a.otherCoord - b.otherCoord)
+    const span = Math.min(0.72, (list.length - 1) * 0.22)
+    list.forEach((entry, idx) => {
+      const offset = Number(
+        (-span / 2 + (idx / Math.max(1, list.length - 1)) * span).toFixed(3)
+      )
+      if (entry.isSource) sourceOffsets.set(entry.edgeId, offset)
+      else targetOffsets.set(entry.edgeId, offset)
+    })
+  }
+
+  // 3. Group parallel/bidirectional edges between the same pair
   const pairGroups = new Map<string, string[]>()
   for (const edge of edges) {
     const key =
@@ -171,53 +205,82 @@ export function computeTidyEdges(tidiedNodes: Node[], edges: Edge[]): Edge[] {
     pairGroups.set(key, list)
   }
 
-  return edges.map((edge) => {
+  return resolved.map(({ edge, sourcePos, targetPos }) => {
     const sNode = nodeMap.get(edge.source)
     const tNode = nodeMap.get(edge.target)
     if (!sNode || !tNode) return edge
-
-    const sBox = getNodeBox(sNode)
-    const tBox = getNodeBox(tNode)
-    const dx = tBox.cx - sBox.cx
-    const dy = tBox.cy - sBox.cy
-    const len = Math.hypot(dx, dy) || 1
-    const ux = dx / len
-    const uy = dy / len
-
-    const sourcePos = pickBestPort(edge.source, ux, uy, portUsage)
-    const targetPos = pickBestPort(edge.target, -ux, -uy, portUsage)
 
     const nextData = { ...(edge.data || {}) } as Record<string, unknown>
     delete nextData.orthogonalOffset
     delete nextData.curveOffset
     delete nextData.waypoints
+    delete nextData.sourceAnchorOffset
+    delete nextData.targetAnchorOffset
+    delete nextData.labelT
+
+    const sOff = sourceOffsets.get(edge.id)
+    const tOff = targetOffsets.get(edge.id)
+    if (sOff) nextData.sourceAnchorOffset = sOff
+    if (tOff) nextData.targetAnchorOffset = tOff
 
     const pairKey =
       edge.source <= edge.target
         ? `${edge.source}::${edge.target}`
         : `${edge.target}::${edge.source}`
     const group = pairGroups.get(pairKey) || []
+
+    const sBox = getNodeBox(sNode)
+    const tBox = getNodeBox(tNode)
+    const absDx = Math.abs(tBox.cx - sBox.cx)
+    const absDy = Math.abs(tBox.cy - sBox.cy)
+
     if (group.length > 1) {
       const idx = group.indexOf(edge.id)
       const [aId, bId] =
         edge.source <= edge.target
           ? [edge.source, edge.target]
           : [edge.target, edge.source]
-      const aNode = nodeMap.get(aId)!
-      const bNode = nodeMap.get(bId)!
-      const aBox = getNodeBox(aNode)
-      const bBox = getNodeBox(bNode)
+      const aBox = getNodeBox(nodeMap.get(aId)!)
+      const bBox = getNodeBox(nodeMap.get(bId)!)
       const cdx = bBox.cx - aBox.cx
       const cdy = bBox.cy - aBox.cy
       const clen = Math.hypot(cdx, cdy) || 1
-      const step = Math.max(44, Math.min(88, clen * 0.15))
-      const spread = (idx - (group.length - 1) / 2) * step
+      const spread = (idx - (group.length - 1) / 2) * 34
       const nx = -cdy / clen
       const ny = cdx / clen
       nextData.routingStyle = 'bezier'
       nextData.curveOffset = {
         x: Math.round(nx * spread),
         y: Math.round(ny * spread),
+      }
+      // Stagger labels along parallel/bidirectional curves so they never collide
+      const labelSlots = [0.34, 0.66, 0.5]
+      nextData.labelT = labelSlots[idx % labelSlots.length]
+    } else if (
+      nextData.relationshipType === 'data_flow' &&
+      absDx > 340 &&
+      absDy > 120
+    ) {
+      // Long cross-tier DFD flows route cleanly along orthogonal channels
+      nextData.routingStyle = 'orthogonal'
+      const bucketIdx = Array.from(sideBuckets.values()).findIndex((b) =>
+        b.some((x) => x.edgeId === edge.id)
+      )
+      const slots = [0.32, 0.68, 0.5, 0.38, 0.62]
+      nextData.labelT = slots[Math.abs(bucketIdx) % slots.length]
+      nextData.orthogonalOffset = ((Math.abs(bucketIdx) % 5) - 2) * 18
+    } else {
+      nextData.routingStyle = 'straight'
+      if (sOff !== undefined || tOff !== undefined) {
+        const bucket =
+          sideBuckets.get(`${edge.source}::${sourcePos}`) ||
+          sideBuckets.get(`${edge.target}::${targetPos}`) ||
+          []
+        const bIdx = bucket.findIndex((x) => x.edgeId === edge.id)
+        if (bucket.length > 1 && bIdx >= 0) {
+          const slots = [0.34, 0.66, 0.44, 0.58, 0.3]
+          nextData.labelT = slots[bIdx % slots.length]
+        }
       }
     }
 
@@ -510,132 +573,94 @@ export function computeTidyLayout(nodes: Node[], edges: Edge[]): Node[] {
     const posMap = new Map<string, { x: number; y: number }>()
     const placedBoxes = new Map<string, BoxRect>()
 
-    // 1. Place Processes in a compact central grid (max 3 columns)
-    const procCols = processes.length <= 2 ? Math.max(1, processes.length) : processes.length <= 4 ? 2 : 3
-    const colGap = 320
-    const rowGap = 240
-    const centerStartX = 360
-    const centerStartY = 220
+    // 3-Tier Sandwich DFD Layout with generous label channels:
+    // Top Row    (y = 60)  : External Entities (ordered by primary connected Process X)
+    // Middle Row (y = 380) : Processes 1.0 .. N.0 in a clean horizontal band
+    // Bottom Row (y = 680) : Data Stores D1 .. DN (ordered by primary connected Process X)
+    const procGap = 150
+    const procY = 380
+    let procCursorX = 120
 
-    processes.forEach((p, idx) => {
-      const col = idx % procCols
-      const row = Math.floor(idx / procCols)
+    processes.forEach((p) => {
       const sz = sizeMap.get(p.id)!
-      const x = Math.round(centerStartX + col * colGap - sz.w / 2)
-      const y = Math.round(centerStartY + row * rowGap - sz.h / 2)
+      const x = Math.round(procCursorX)
+      const y = Math.round(procY - sz.h / 2)
+      procCursorX += sz.w + procGap
       posMap.set(p.id, { x, y })
       placedBoxes.set(p.id, { x, y, w: sz.w, h: sz.h })
     })
 
-    const procRows = Math.max(1, Math.ceil(processes.length / procCols))
-    const maxProcX =
-      centerStartX + (procCols - 1) * colGap + 140
-    const maxProcY = centerStartY + (procRows - 1) * rowGap + 120
-
-    // 2. Place Data Stores in a neat row below the Processes, ordered by average connected Process X
-    const storeY = Math.round(maxProcY + 120)
-    const storesWithTargetX = stores.map((st, idx) => {
-      let sumX = 0
-      let count = 0
+    const primaryConnectedX = (nodeId: string, fallback: number): number => {
+      const xs: number[] = []
       for (const e of edges) {
         const otherId =
-          e.source === st.id ? e.target : e.target === st.id ? e.source : null
+          e.source === nodeId
+            ? e.target
+            : e.target === nodeId
+              ? e.source
+              : null
         if (!otherId) continue
         const box = placedBoxes.get(otherId)
         if (box) {
-          sumX += box.x + box.w / 2
-          count++
+          xs.push(box.x + box.w / 2)
         }
       }
-      const desiredCx =
-        count > 0 ? sumX / count : centerStartX + idx * 240
-      return { st, desiredCx }
-    })
-    storesWithTargetX.sort((a, b) => a.desiredCx - b.desiredCx)
+      if (xs.length === 0) return fallback
+      xs.sort((a, b) => a - b)
+      const minX = xs[0]
+      const avgX = xs.reduce((s, v) => s + v, 0) / xs.length
+      return minX * 0.7 + avgX * 0.3
+    }
 
-    let cursorStoreX = centerStartX - 180
-    storesWithTargetX.forEach(({ st, desiredCx }) => {
+    // Top Row: External Entities
+    const extsOrdered = externals
+      .map((ext, idx) => ({
+        ext,
+        desiredCx: primaryConnectedX(ext.id, 160 + idx * 240),
+      }))
+      .sort((a, b) => a.desiredCx - b.desiredCx)
+
+    let extCursorX = 80
+    extsOrdered.forEach(({ ext, desiredCx }) => {
+      const sz = sizeMap.get(ext.id)!
+      const x = Math.round(Math.max(extCursorX, desiredCx - sz.w / 2))
+      const y = 60
+      extCursorX = x + sz.w + 90
+      posMap.set(ext.id, { x, y })
+      placedBoxes.set(ext.id, { x, y, w: sz.w, h: sz.h })
+    })
+
+    // Bottom Row: Data Stores
+    const storesOrdered = stores
+      .map((st, idx) => ({
+        st,
+        desiredCx: primaryConnectedX(st.id, 160 + idx * 240),
+        storeId: String((st.data as Partial<UmlNodeData>)?.dataStoreId || st.id),
+      }))
+      .sort((a, b) =>
+        Math.abs(a.desiredCx - b.desiredCx) > 20
+          ? a.desiredCx - b.desiredCx
+          : a.storeId.localeCompare(b.storeId, undefined, { numeric: true })
+      )
+
+    let storeCursorX = 80
+    storesOrdered.forEach(({ st, desiredCx }) => {
       const sz = sizeMap.get(st.id)!
-      const x = Math.round(Math.max(cursorStoreX, desiredCx - sz.w / 2))
-      const y = storeY
-      cursorStoreX = x + sz.w + 56
+      const x = Math.round(Math.max(storeCursorX, desiredCx - sz.w / 2))
+      const y = 680
+      storeCursorX = x + sz.w + 90
       posMap.set(st.id, { x, y })
       placedBoxes.set(st.id, { x, y, w: sz.w, h: sz.h })
     })
 
-    // 3. Place External Entities around the perimeter nearest their connected Processes
-    const leftExts: Array<{ ext: Node; desiredY: number }> = []
-    const rightExts: Array<{ ext: Node; desiredY: number }> = []
-    const topExts: Array<{ ext: Node; desiredX: number }> = []
-
-    externals.forEach((ext) => {
-      let sumX = 0
-      let sumY = 0
-      let count = 0
-      for (const e of edges) {
-        const otherId =
-          e.source === ext.id ? e.target : e.target === ext.id ? e.source : null
-        if (!otherId) continue
-        const box = placedBoxes.get(otherId)
-        if (box) {
-          sumX += box.x + box.w / 2
-          sumY += box.y + box.h / 2
-          count++
-        }
-      }
-      const cx = count > 0 ? sumX / count : centerStartX
-      const cy = count > 0 ? sumY / count : centerStartY
-      const midX = (centerStartX + maxProcX) / 2
-      if (cy <= centerStartY + 20 && cx > centerStartX + 80 && cx < maxProcX - 80) {
-        topExts.push({ ext, desiredX: cx })
-      } else if (cx <= midX) {
-        leftExts.push({ ext, desiredY: cy })
-      } else {
-        rightExts.push({ ext, desiredY: cy })
-      }
-    })
-
-    leftExts.sort((a, b) => a.desiredY - b.desiredY)
-    let leftCursorY = centerStartY - 80
-    leftExts.forEach(({ ext, desiredY }) => {
-      const sz = sizeMap.get(ext.id)!
-      const x = 60
-      const y = Math.round(Math.max(leftCursorY, desiredY - sz.h / 2))
-      leftCursorY = y + sz.h + 70
-      posMap.set(ext.id, { x, y })
-      placedBoxes.set(ext.id, { x, y, w: sz.w, h: sz.h })
-    })
-
-    rightExts.sort((a, b) => a.desiredY - b.desiredY)
-    let rightCursorY = centerStartY - 80
-    const rightColX = Math.round(maxProcX + 140)
-    rightExts.forEach(({ ext, desiredY }) => {
-      const sz = sizeMap.get(ext.id)!
-      const x = rightColX
-      const y = Math.round(Math.max(rightCursorY, desiredY - sz.h / 2))
-      rightCursorY = y + sz.h + 70
-      posMap.set(ext.id, { x, y })
-      placedBoxes.set(ext.id, { x, y, w: sz.w, h: sz.h })
-    })
-
-    topExts.sort((a, b) => a.desiredX - b.desiredX)
-    let topCursorX = centerStartX - 100
-    topExts.forEach(({ ext, desiredX }) => {
-      const sz = sizeMap.get(ext.id)!
-      const x = Math.round(Math.max(topCursorX, desiredX - sz.w / 2))
-      const y = 40
-      topCursorX = x + sz.w + 80
-      posMap.set(ext.id, { x, y })
-      placedBoxes.set(ext.id, { x, y, w: sz.w, h: sz.h })
-    })
-
     const notes = nodes.filter((n) => n.type === 'note')
+    const maxRight = Math.max(procCursorX, extCursorX, storeCursorX) + 60
     const notePos = placeNotesNearTargets(
       notes,
       placedBoxes,
       edges,
-      rightColX + 260,
-      centerStartY
+      Math.round(maxRight),
+      procY
     )
 
     return nodes.map((n) => {

@@ -112,6 +112,7 @@ export interface UmlEdgeData {
   targetAnchorOffset?: number
   sourceRowId?: string
   targetRowId?: string
+  labelT?: number
   [key: string]: unknown
 }
 
