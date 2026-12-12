@@ -57,7 +57,26 @@ interface ParsedFlowNodeToken {
   kind?: 'dfdProcess' | 'dfdDataStore' | 'dfdExternalEntity'
   label?: string
   processNumber?: string
+  physicalImpl?: string
   dataStoreId?: string
+}
+
+function parseProcessInner(inner: string): {
+  processNumber?: string
+  label: string
+  physicalImpl?: string
+} {
+  // Support Physical DFD separator like "1 Set Up Event ----- Web App"
+  const parts = inner.split(/\s*-{3,}\s*/)
+  const mainPart = parts[0]?.trim() || inner
+  const physicalImpl =
+    parts.length > 1 ? parts.slice(1).join(' - ').trim() || undefined : undefined
+  const numMatch = mainPart.match(/^(\d+(?:\.\d+)*)\s+(.+)$/)
+  return {
+    processNumber: numMatch ? numMatch[1] : undefined,
+    label: numMatch ? numMatch[2].trim() : mainPart,
+    physicalImpl,
+  }
 }
 
 function parseFlowchartNodeToken(raw: string): ParsedFlowNodeToken | null {
@@ -77,16 +96,26 @@ function parseFlowchartNodeToken(raw: string): ParsedFlowNodeToken | null {
     }
   }
 
-  // Process (stadium): id([label])
+  // Stadium: id([label])
+  // Numbered stadium (e.g. "1.0 Validate Order") -> dfdProcess;
+  // Unnumbered stadium/oval (e.g. "Attendee") -> dfdExternalEntity.
   m = s.match(/^([a-zA-Z0-9_-]+)\s*\(\[([\s\S]+)\]\)$/)
   if (m) {
     const inner = cleanMermaidLabel(m[2])
-    const numMatch = inner.match(/^(\d+(?:\.\d+)*)\s+(.+)$/)
+    const parsed = parseProcessInner(inner)
+    if (parsed.processNumber) {
+      return {
+        id: m[1],
+        kind: 'dfdProcess',
+        processNumber: parsed.processNumber,
+        label: parsed.label,
+        physicalImpl: parsed.physicalImpl,
+      }
+    }
     return {
       id: m[1],
-      kind: 'dfdProcess',
-      processNumber: numMatch ? numMatch[1] : undefined,
-      label: numMatch ? numMatch[2].trim() : inner,
+      kind: 'dfdExternalEntity',
+      label: inner,
     }
   }
 
@@ -94,12 +123,13 @@ function parseFlowchartNodeToken(raw: string): ParsedFlowNodeToken | null {
   m = s.match(/^([a-zA-Z0-9_-]+)\s*\(\(\(?([\s\S]+?)\)\)?\)$/)
   if (m) {
     const inner = cleanMermaidLabel(m[2])
-    const numMatch = inner.match(/^(\d+(?:\.\d+)*)\s+(.+)$/)
+    const parsed = parseProcessInner(inner)
     return {
       id: m[1],
       kind: 'dfdProcess',
-      processNumber: numMatch ? numMatch[1] : undefined,
-      label: numMatch ? numMatch[2].trim() : inner,
+      processNumber: parsed.processNumber,
+      label: parsed.label,
+      physicalImpl: parsed.physicalImpl,
     }
   }
 
@@ -107,12 +137,13 @@ function parseFlowchartNodeToken(raw: string): ParsedFlowNodeToken | null {
   m = s.match(/^([a-zA-Z0-9_-]+)\s*\(([\s\S]+)\)$/)
   if (m) {
     const inner = cleanMermaidLabel(m[2])
-    const numMatch = inner.match(/^(\d+(?:\.\d+)*)\s+(.+)$/)
+    const parsed = parseProcessInner(inner)
     return {
       id: m[1],
       kind: 'dfdProcess',
-      processNumber: numMatch ? numMatch[1] : undefined,
-      label: numMatch ? numMatch[2].trim() : inner,
+      processNumber: parsed.processNumber,
+      label: parsed.label,
+      physicalImpl: parsed.physicalImpl,
     }
   }
 
@@ -428,6 +459,7 @@ export function parseMermaid(
           d.nodeType = tok.kind
           if (tok.label) d.label = tok.label
           if (tok.processNumber) d.processNumber = tok.processNumber
+          if (tok.physicalImpl) d.physicalImpl = tok.physicalImpl
           if (tok.dataStoreId) d.dataStoreId = tok.dataStoreId
         }
         return existing
@@ -440,6 +472,7 @@ export function parseMermaid(
               nodeType: 'dfdProcess',
               label: tok.label || tok.id,
               processNumber: tok.processNumber || `${++procCount}.0`,
+              ...(tok.physicalImpl ? { physicalImpl: tok.physicalImpl } : {}),
             }
           : kind === 'dfdDataStore'
             ? {
