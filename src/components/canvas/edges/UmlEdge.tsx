@@ -605,12 +605,14 @@ export const UmlEdge = memo(
         strokeDasharray = 'none'
         markerEnd = 'url(#dfd-arrow)'
         const flowLabel = data?.label || ''
-        const medium = typeof data?.physicalMedium === 'string' ? data.physicalMedium.trim() : ''
+        const medium =
+          typeof data?.physicalMedium === 'string'
+            ? data.physicalMedium.trim().replace(/:$/, '')
+            : ''
         if (flowLabel && medium) {
-          stereotypeText = flowLabel
-          subText = `[${medium}]`
+          stereotypeText = `${medium}: ${flowLabel}`
         } else {
-          stereotypeText = flowLabel || (medium ? `[${medium}]` : '')
+          stereotypeText = flowLabel || medium
         }
         textColor = 'var(--text-primary)'
         break
