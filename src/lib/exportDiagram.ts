@@ -1,6 +1,32 @@
-import { toPng, toSvg, toBlob } from 'html-to-image'
-import type { Node, Edge } from '@xyflow/react'
+import { toPng, toJpeg, toSvg, toBlob } from 'html-to-image'
+import { getNodesBounds, type Node, type Edge } from '@xyflow/react'
 import type { UmlNodeData, UmlEdgeData } from '../types/game'
+
+export type ExportFormat = 'png' | 'jpeg' | 'svg'
+export type ExportBoundary = 'all' | 'selection' | 'viewport' | 'custom'
+export type ExportResolution = 1 | 2 | 3 | 4
+export type ExportBackground = 'theme' | 'white' | 'transparent'
+
+export interface ExportCustomRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface ExportImageOptions {
+  format: ExportFormat
+  pixelRatio?: ExportResolution
+  quality?: number
+  boundary?: ExportBoundary
+  padding?: number
+  background?: ExportBackground
+  customBounds?: ExportCustomRect | null
+  nodes?: Node[]
+  edges?: Edge[]
+  selectedNodeIds?: string[]
+  fileName?: string
+}
 
 export interface DiagramProject {
   title: string
@@ -128,18 +154,171 @@ export async function exportDiagramAsPng(
   canvasElement: HTMLElement,
   fileName = 'use-case-diagram.png'
 ): Promise<void> {
-  const { backgroundColor, restore } = prepareCanvasForExport(canvasElement)
+  await exportDiagramImage(canvasElement, {
+    format: 'png',
+    pixelRatio: 2,
+    quality: 0.98,
+    boundary: 'viewport',
+    background: 'theme',
+    fileName,
+  })
+}
+
+export function computeExportDimensions(
+  canvasElement: HTMLElement | null,
+  options: Pick<
+    ExportImageOptions,
+    'boundary' | 'padding' | 'pixelRatio' | 'customBounds' | 'nodes' | 'selectedNodeIds' | 'format'
+  >
+): { width: number; height: number; pixelWidth: number; pixelHeight: number } | null {
+  if (!canvasElement) return null
+  const boundary = options.boundary ?? 'all'
+  const padding = options.padding ?? 40
+  const pixelRatio = options.format === 'svg' ? 1 : (options.pixelRatio ?? 2)
+
+  let width = canvasElement.clientWidth || 800
+  let height = canvasElement.clientHeight || 600
+
+  if (boundary === 'custom' && options.customBounds) {
+    width = Math.max(80, Math.ceil(options.customBounds.width))
+    height = Math.max(80, Math.ceil(options.customBounds.height))
+  } else if (boundary === 'selection' && options.nodes && options.selectedNodeIds?.length) {
+    const selectedSet = new Set(options.selectedNodeIds)
+    const selected = options.nodes.filter((n) => selectedSet.has(n.id))
+    if (selected.length > 0) {
+      const bounds = getNodesBounds(selected)
+      width = Math.max(120, Math.ceil(bounds.width + padding * 2))
+      height = Math.max(120, Math.ceil(bounds.height + padding * 2))
+    }
+  } else if (boundary === 'all' && options.nodes && options.nodes.length > 0) {
+    const bounds = getNodesBounds(options.nodes)
+    width = Math.max(120, Math.ceil(bounds.width + padding * 2))
+    height = Math.max(120, Math.ceil(bounds.height + padding * 2))
+  }
+
+  return {
+    width,
+    height,
+    pixelWidth: Math.round(width * pixelRatio),
+    pixelHeight: Math.round(height * pixelRatio),
+  }
+}
+
+export async function exportDiagramImage(
+  canvasElement: HTMLElement,
+  options: ExportImageOptions
+): Promise<void> {
+  const {
+    format,
+    pixelRatio = 2,
+    quality = 0.95,
+    boundary = 'all',
+    padding = 40,
+    background = 'theme',
+    customBounds,
+    nodes = [],
+    edges = [],
+    selectedNodeIds = [],
+    fileName,
+  } = options
+
+  const { backgroundColor: themeBg, restore } = prepareCanvasForExport(canvasElement)
+
+  const resolvedBg =
+    background === 'transparent'
+      ? format === 'jpeg'
+        ? '#ffffff'
+        : undefined
+      : background === 'white'
+        ? '#ffffff'
+        : themeBg
+
+  const selectedSet = new Set(selectedNodeIds)
+  const isSelectionFilter = boundary === 'selection' && selectedSet.size > 0
+  const includedEdgeIds = isSelectionFilter
+    ? new Set(
+        edges
+          .filter((e) => selectedSet.has(e.source) && selectedSet.has(e.target))
+          .map((e) => e.id)
+      )
+    : null
+
+  const filterFn = (domNode: HTMLElement) => {
+    if (!shouldIncludeExportNode(domNode)) return false
+    if (isSelectionFilter && domNode instanceof HTMLElement) {
+      if (domNode.classList.contains('react-flow__node')) {
+        const id = domNode.getAttribute('data-id')
+        if (id && !selectedSet.has(id)) return false
+      }
+      if (domNode.classList.contains('react-flow__edge')) {
+        const id = domNode.getAttribute('data-id')
+        if (id && includedEdgeIds && !includedEdgeIds.has(id)) return false
+      }
+    }
+    return true
+  }
 
   try {
-    const dataUrl = await toPng(canvasElement, {
-      quality: 0.98,
-      pixelRatio: 2,
-      backgroundColor,
-      filter: (node) => shouldIncludeExportNode(node as HTMLElement),
-    })
+    let targetEl: HTMLElement = canvasElement
+    let exportWidth: number | undefined
+    let exportHeight: number | undefined
+    let customStyle: Partial<CSSStyleDeclaration> | undefined
 
+    const viewportEl = canvasElement.querySelector(
+      '.react-flow__viewport'
+    ) as HTMLElement | null
+
+    if (viewportEl && boundary !== 'viewport') {
+      let bounds: { x: number; y: number; width: number; height: number } | null = null
+      let pad = padding
+
+      if (boundary === 'custom' && customBounds) {
+        bounds = customBounds
+        pad = 0
+      } else if (boundary === 'selection' && selectedSet.size > 0) {
+        const selected = nodes.filter((n) => selectedSet.has(n.id))
+        if (selected.length > 0) {
+          bounds = getNodesBounds(selected)
+        }
+      } else if (boundary === 'all' && nodes.length > 0) {
+        bounds = getNodesBounds(nodes)
+      }
+
+      if (bounds) {
+        targetEl = viewportEl
+        exportWidth = Math.max(120, Math.ceil(bounds.width + pad * 2))
+        exportHeight = Math.max(120, Math.ceil(bounds.height + pad * 2))
+        customStyle = {
+          width: `${exportWidth}px`,
+          height: `${exportHeight}px`,
+          transform: `translate(${-bounds.x + pad}px, ${-bounds.y + pad}px) scale(1)`,
+          transformOrigin: '0 0',
+        }
+      }
+    }
+
+    const commonOpts = {
+      quality,
+      pixelRatio: format === 'svg' ? 1 : pixelRatio,
+      backgroundColor: resolvedBg,
+      filter: (node: HTMLElement) => filterFn(node),
+      ...(exportWidth ? { width: exportWidth } : {}),
+      ...(exportHeight ? { height: exportHeight } : {}),
+      ...(customStyle ? { style: customStyle } : {}),
+    }
+
+    let dataUrl: string
+    if (format === 'svg') {
+      dataUrl = await toSvg(targetEl, commonOpts)
+    } else if (format === 'jpeg') {
+      dataUrl = await toJpeg(targetEl, commonOpts)
+    } else {
+      dataUrl = await toPng(targetEl, commonOpts)
+    }
+
+    const ext = format === 'jpeg' ? 'jpg' : format
     const link = document.createElement('a')
-    link.download = fileName
+    link.download = fileName || `diagram.${ext}`
     link.href = dataUrl
     link.click()
   } finally {
@@ -182,21 +361,12 @@ export async function exportDiagramAsSvg(
   canvasElement: HTMLElement,
   fileName = 'use-case-diagram.svg'
 ): Promise<void> {
-  const { backgroundColor, restore } = prepareCanvasForExport(canvasElement)
-
-  try {
-    const dataUrl = await toSvg(canvasElement, {
-      backgroundColor,
-      filter: (node) => shouldIncludeExportNode(node as HTMLElement),
-    })
-
-    const link = document.createElement('a')
-    link.download = fileName
-    link.href = dataUrl
-    link.click()
-  } finally {
-    restore()
-  }
+  await exportDiagramImage(canvasElement, {
+    format: 'svg',
+    boundary: 'viewport',
+    background: 'theme',
+    fileName,
+  })
 }
 
 export function generatePlantUml(

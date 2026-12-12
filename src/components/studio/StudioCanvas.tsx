@@ -64,14 +64,20 @@ import {
 import { DropCreateMenu } from './DropCreateMenu'
 import { DIAGRAM_TEMPLATES } from '../../data/templates'
 import {
-  exportDiagramAsPng,
-  exportDiagramAsSvg,
+  exportDiagramImage,
+  computeExportDimensions,
   exportDiagramAsJson,
   copyDiagramAsPngToClipboard,
   generatePlantUml,
   generateMermaid,
   downloadTextFile,
+  type ExportFormat,
+  type ExportBoundary,
+  type ExportResolution,
+  type ExportBackground,
+  type ExportCustomRect,
 } from '../../lib/exportDiagram'
+import { ExportDiagramModal } from './ExportDiagramModal'
 import {
   getDiagramDraft,
   saveDiagramDraft,
@@ -252,6 +258,37 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
     return typeof window !== 'undefined' ? window.innerWidth >= 768 : true
   })
   const [isSaved, setIsSaved] = useState(true)
+
+  // Export modal & boundary selection states
+  const [showExportModal, setShowExportModal] = useState(false)
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('png')
+  const [exportPixelRatio, setExportPixelRatio] = useState<ExportResolution>(2)
+  const [exportQuality, setExportQuality] = useState(0.95)
+  const [exportBoundary, setExportBoundary] = useState<ExportBoundary>('all')
+  const [exportPadding, setExportPadding] = useState(40)
+  const [exportBackground, setExportBackground] = useState<ExportBackground>('theme')
+  const [customExportBounds, setCustomExportBounds] = useState<ExportCustomRect | null>(null)
+  const [isExporting, setIsExporting] = useState(false)
+  const [isDrawingExportBoundary, setIsDrawingExportBoundary] = useState(false)
+  const [exportDragRect, setExportDragRect] = useState<{
+    startX: number
+    startY: number
+    currentX: number
+    currentY: number
+  } | null>(null)
+
+  useEffect(() => {
+    if (!isDrawingExportBoundary) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setExportDragRect(null)
+        setIsDrawingExportBoundary(false)
+        setShowExportModal(true)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isDrawingExportBoundary])
 
   useEffect(() => {
     if (!puzzle?.collapseInspectorByDefault) return
@@ -2599,11 +2636,17 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
     }
   }, [isSharing, title, diagramType, nodes, edges, showToast])
 
-  const handleExportPng = useCallback(async () => {
-    if (!canvasRef.current) return
-    const safeTitle = title.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-    await exportDiagramAsPng(canvasRef.current, `${safeTitle}.png`)
-  }, [title])
+  const handleExportPng = useCallback(() => {
+    setExportFormat('png')
+    setExportBoundary((prev) =>
+      prev === 'selection' && selectedNodes.length === 0
+        ? nodes.length > 0
+          ? 'all'
+          : 'viewport'
+        : prev
+    )
+    setShowExportModal(true)
+  }, [selectedNodes.length, nodes.length])
 
   const handleCopyPngClipboard = useCallback(async () => {
     if (!canvasRef.current) return false
@@ -2616,11 +2659,57 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
     return ok
   }, [showToast])
 
-  const handleExportSvg = useCallback(async () => {
-    if (!canvasRef.current) return
-    const safeTitle = title.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-    await exportDiagramAsSvg(canvasRef.current, `${safeTitle}.svg`)
-  }, [title])
+  const handleExportSvg = useCallback(() => {
+    setExportFormat('svg')
+    setExportBoundary((prev) =>
+      prev === 'selection' && selectedNodes.length === 0
+        ? nodes.length > 0
+          ? 'all'
+          : 'viewport'
+        : prev
+    )
+    setShowExportModal(true)
+  }, [selectedNodes.length, nodes.length])
+
+  const handleRunCustomExport = useCallback(async () => {
+    if (!canvasRef.current || isExporting) return
+    setIsExporting(true)
+    try {
+      const safeTitle = title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'diagram'
+      const ext = exportFormat === 'jpeg' ? 'jpg' : exportFormat
+      await exportDiagramImage(canvasRef.current, {
+        format: exportFormat,
+        pixelRatio: exportPixelRatio,
+        quality: exportQuality,
+        boundary: exportBoundary,
+        padding: exportPadding,
+        background: exportBackground,
+        customBounds: customExportBounds,
+        nodes,
+        edges,
+        selectedNodeIds: selectedNodes.map((n) => n.id),
+        fileName: `${safeTitle}.${ext}`,
+      })
+      setShowExportModal(false)
+      showToast(`Exported ${exportFormat.toUpperCase()} (${exportPixelRatio}×)`)
+    } finally {
+      setIsExporting(false)
+    }
+  }, [
+    isExporting,
+    title,
+    exportFormat,
+    exportPixelRatio,
+    exportQuality,
+    exportBoundary,
+    exportPadding,
+    exportBackground,
+    customExportBounds,
+    nodes,
+    edges,
+    selectedNodes,
+    showToast,
+  ])
 
   const handleExportPlantUml = useCallback(() => {
     const safeTitle = title.toLowerCase().replace(/[^a-z0-9]+/g, '-')
@@ -3738,6 +3827,99 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
             onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
             onOpenShortcuts={() => setIsShortcutsOpen(true)}
           />
+
+          {/* Interactive Custom Export Boundary Selector */}
+          {isDrawingExportBoundary && (
+            <div
+              className="absolute inset-0 z-40 cursor-crosshair select-none bg-black/15"
+              onMouseDown={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect()
+                const x = e.clientX - rect.left
+                const y = e.clientY - rect.top
+                setExportDragRect({
+                  startX: x,
+                  startY: y,
+                  currentX: x,
+                  currentY: y,
+                })
+              }}
+              onMouseMove={(e) => {
+                if (!exportDragRect) return
+                const rect = e.currentTarget.getBoundingClientRect()
+                setExportDragRect((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        currentX: e.clientX - rect.left,
+                        currentY: e.clientY - rect.top,
+                      }
+                    : null
+                )
+              }}
+              onMouseUp={(e) => {
+                if (!exportDragRect) return
+                const rect = e.currentTarget.getBoundingClientRect()
+                const endX = e.clientX - rect.left
+                const endY = e.clientY - rect.top
+                const minX = Math.min(exportDragRect.startX, endX)
+                const minY = Math.min(exportDragRect.startY, endY)
+                const maxX = Math.max(exportDragRect.startX, endX)
+                const maxY = Math.max(exportDragRect.startY, endY)
+                setExportDragRect(null)
+
+                if (maxX - minX >= 12 && maxY - minY >= 12) {
+                  const topLeft = reactFlowInstance.screenToFlowPosition({
+                    x: rect.left + minX,
+                    y: rect.top + minY,
+                  })
+                  const bottomRight = reactFlowInstance.screenToFlowPosition({
+                    x: rect.left + maxX,
+                    y: rect.top + maxY,
+                  })
+                  setCustomExportBounds({
+                    x: topLeft.x,
+                    y: topLeft.y,
+                    width: Math.max(20, bottomRight.x - topLeft.x),
+                    height: Math.max(20, bottomRight.y - topLeft.y),
+                  })
+                  setExportBoundary('custom')
+                  setIsDrawingExportBoundary(false)
+                  setShowExportModal(true)
+                }
+              }}
+            >
+              <div className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-default)] shadow-lg text-xs text-[var(--text-primary)] pointer-events-auto">
+                <span className="font-medium">
+                  Drag to select export boundary
+                </span>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setExportDragRect(null)
+                    setIsDrawingExportBoundary(false)
+                    setShowExportModal(true)
+                  }}
+                  className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] hover:bg-[var(--hover-bg)] text-[11px] text-[var(--text-secondary)] cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+
+              {exportDragRect && (
+                <div
+                  className="absolute border-2 border-blue-500 bg-blue-500/15 pointer-events-none"
+                  style={{
+                    left: Math.min(exportDragRect.startX, exportDragRect.currentX),
+                    top: Math.min(exportDragRect.startY, exportDragRect.currentY),
+                    width: Math.abs(exportDragRect.currentX - exportDragRect.startX),
+                    height: Math.abs(exportDragRect.currentY - exportDragRect.startY),
+                  }}
+                />
+              )}
+            </div>
+          )}
         </div>
 
         {/* Right Properties Inspector */}
@@ -3814,6 +3996,41 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
       <ShortcutsModal
         isOpen={isShortcutsOpen}
         onClose={() => setIsShortcutsOpen(false)}
+      />
+
+      <ExportDiagramModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        format={exportFormat}
+        onFormatChange={setExportFormat}
+        pixelRatio={exportPixelRatio}
+        onPixelRatioChange={setExportPixelRatio}
+        quality={exportQuality}
+        onQualityChange={setExportQuality}
+        boundary={exportBoundary}
+        onBoundaryChange={setExportBoundary}
+        padding={exportPadding}
+        onPaddingChange={setExportPadding}
+        background={exportBackground}
+        onBackgroundChange={setExportBackground}
+        hasSelection={selectedNodes.length > 0}
+        hasNodes={nodes.length > 0}
+        customBounds={customExportBounds}
+        onStartCustomRegionSelect={() => {
+          setShowExportModal(false)
+          setIsDrawingExportBoundary(true)
+        }}
+        previewDimensions={computeExportDimensions(canvasRef.current, {
+          format: exportFormat,
+          pixelRatio: exportPixelRatio,
+          boundary: exportBoundary,
+          padding: exportPadding,
+          customBounds: customExportBounds,
+          nodes,
+          selectedNodeIds: selectedNodes.map((n) => n.id),
+        })}
+        isExporting={isExporting}
+        onExport={handleRunCustomExport}
       />
 
       <ConfirmDialog
