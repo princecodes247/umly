@@ -77,6 +77,11 @@ import {
   type ExportBackground,
   type ExportCustomRect,
 } from '../../lib/exportDiagram'
+import {
+  formatLabelCase,
+  LABEL_CASE_OPTIONS,
+  type LabelCaseMode,
+} from '../../lib/labelCasing'
 import { ExportDiagramModal } from './ExportDiagramModal'
 import {
   getDiagramDraft,
@@ -2671,6 +2676,54 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
     setShowExportModal(true)
   }, [selectedNodes.length, nodes.length])
 
+  const handleChangeAllLabelsCasing = useCallback(
+    (mode: LabelCaseMode) => {
+      pushSnapshot()
+      setNodes((nds) =>
+        nds.map((n) => {
+          const d = n.data as unknown as UmlNodeData
+          if (typeof d?.label !== 'string' || !d.label.trim()) return n
+          const nextLabel = formatLabelCase(d.label, mode)
+          if (nextLabel === d.label) return n
+          return {
+            ...n,
+            data: {
+              ...n.data,
+              label: nextLabel,
+            },
+          }
+        })
+      )
+      setEdges((eds) =>
+        eds.map((e) => {
+          const d = e.data as unknown as UmlEdgeData | undefined
+          if (!d) return e
+          const nextLabel =
+            typeof d.label === 'string' && d.label.trim()
+              ? formatLabelCase(d.label, mode)
+              : d.label
+          const nextCondition =
+            typeof d.condition === 'string' && d.condition.trim()
+              ? formatLabelCase(d.condition, mode)
+              : d.condition
+          if (nextLabel === d.label && nextCondition === d.condition) return e
+          return {
+            ...e,
+            data: {
+              ...e.data,
+              label: nextLabel,
+              condition: nextCondition,
+            },
+          }
+        })
+      )
+      const label =
+        LABEL_CASE_OPTIONS.find((o) => o.id === mode)?.label ?? mode
+      showToast(`Converted all labels to ${label}`)
+    },
+    [pushSnapshot, setNodes, setEdges, showToast]
+  )
+
   const handleRunCustomExport = useCallback(async () => {
     if (!canvasRef.current || isExporting) return
     setIsExporting(true)
@@ -3137,6 +3190,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
           snapshots={snapshots}
           onSaveSnapshot={handleSaveSnapshot}
           onRestoreSnapshot={handleRestoreSnapshot}
+          onChangeAllLabelsCasing={handleChangeAllLabelsCasing}
         />
       )}
 
@@ -3956,6 +4010,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
               onAlignSelected={handleAlignSelected}
               defaultRoutingStyle={defaultRoutingStyle}
               onDefaultRoutingStyleChange={handleDefaultRoutingStyleChange}
+              onChangeAllLabelsCasing={handleChangeAllLabelsCasing}
               diagramTitle={title}
               diagramType={diagramType}
               allNodes={nodes}
@@ -3988,6 +4043,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
           onUndo: handleUndo,
           onRedo: handleRedo,
           onOpenShortcuts: () => setIsShortcutsOpen(true),
+          onChangeAllLabelsCasing: handleChangeAllLabelsCasing,
           onClearCanvas: handleClearCanvas,
         })}
       />

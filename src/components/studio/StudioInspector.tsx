@@ -34,6 +34,7 @@ import { ErInspectorSection } from './inspector/ErInspectorSection'
 import type { AlignmentMode } from './StudioCanvas'
 import type { DiagramType } from '../../lib/diagramStorage'
 import { getAllowedRelationshipTypes } from '../../lib/umlValidation'
+import { LABEL_CASE_OPTIONS, type LabelCaseMode } from '../../lib/labelCasing'
 import type {
   UmlNodeData,
   UmlEdgeData,
@@ -64,6 +65,7 @@ interface StudioInspectorProps {
   onAlignSelected?: (mode: AlignmentMode) => void
   defaultRoutingStyle?: 'straight' | 'orthogonal' | 'bezier'
   onDefaultRoutingStyleChange?: (style: 'straight' | 'orthogonal' | 'bezier') => void
+  onChangeAllLabelsCasing?: (mode: LabelCaseMode) => void
   diagramTitle?: string
   diagramType?: DiagramType
   allNodes: Node[]
@@ -106,6 +108,7 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
   allEdges,
   isOpen,
   onToggleOpen,
+  onChangeAllLabelsCasing,
 }) => {
   if (!isOpen) {
     return (
@@ -1702,6 +1705,29 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 })}
               </div>
             </div>
+
+            {onChangeAllLabelsCasing && (
+              <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] font-mono block">
+                  Label Casing (All Labels)
+                </span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {LABEL_CASE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onChangeAllLabelsCasing(opt.id)}
+                      className="px-2.5 py-1.5 rounded-[4px] text-xs font-medium border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors flex items-center justify-between gap-1 cursor-pointer"
+                    >
+                      <span>{opt.label}</span>
+                      <span className="text-[10px] font-mono text-[var(--text-tertiary)]">
+                        {opt.example}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -21,6 +21,7 @@ import {
   Share2,
 } from 'lucide-react'
 import type { DiagramSnapshot } from '../../lib/diagramStorage'
+import { LABEL_CASE_OPTIONS, type LabelCaseMode } from '../../lib/labelCasing'
 import ThemeToggle from '../ThemeToggle'
 import { UmlyLogo } from '../ui/UmlyLogo'
 import { UmlCheatsheetModal } from '../game/UmlCheatsheetModal'
@@ -55,6 +56,7 @@ interface StudioToolbarProps {
   snapshots?: DiagramSnapshot[]
   onSaveSnapshot?: (label?: string) => void
   onRestoreSnapshot?: (snapshot: DiagramSnapshot) => void
+  onChangeAllLabelsCasing?: (mode: LabelCaseMode) => void
 }
 
 export const StudioToolbar: React.FC<StudioToolbarProps> = ({
@@ -80,6 +82,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   snapshots = [],
   onSaveSnapshot,
   onRestoreSnapshot,
+  onChangeAllLabelsCasing,
 }) => {
   const navigate = useNavigate()
   const [showNavMenu, setShowNavMenu] = useState(false)
@@ -546,6 +549,32 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
 
             {showMoreMenu && (
               <div className="absolute right-0 mt-2 w-64 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-default)] shadow-xl py-1.5 z-50 text-xs">
+                {onChangeAllLabelsCasing && (
+                  <>
+                    <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)] font-mono">
+                      Label Casing
+                    </div>
+                    <div className="px-2 pb-1.5 grid grid-cols-2 gap-1">
+                      {LABEL_CASE_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setShowMoreMenu(false)
+                            onChangeAllLabelsCasing(opt.id)
+                          }}
+                          className="px-2 py-1.5 rounded-md text-left hover:bg-[var(--hover-bg)] text-[var(--text-primary)] transition-colors flex items-center justify-between gap-1 cursor-pointer"
+                        >
+                          <span className="truncate">{opt.label}</span>
+                          <span className="text-[9px] font-mono text-[var(--text-tertiary)] shrink-0">
+                            {opt.example}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="my-1 border-t border-[var(--border-subtle)]" />
+                  </>
+                )}
 
                 {/* Notation Guide */}
                 <button

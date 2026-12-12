@@ -13,6 +13,7 @@ import {
   User,
 } from 'lucide-react'
 import type { DiagramType } from '../../lib/diagramStorage'
+import { LABEL_CASE_OPTIONS, type LabelCaseMode } from '../../lib/labelCasing'
 import type { StudioElementKind } from './StudioBottomDock'
 
 export interface StudioCommandItem {
@@ -41,6 +42,7 @@ interface BuildStudioCommandsParams {
   onUndo: () => void
   onRedo: () => void
   onOpenShortcuts: () => void
+  onChangeAllLabelsCasing?: (mode: LabelCaseMode) => void
   onClearCanvas: () => void
 }
 
@@ -61,6 +63,7 @@ export function buildStudioCommands({
   onUndo,
   onRedo,
   onOpenShortcuts,
+  onChangeAllLabelsCasing,
   onClearCanvas,
 }: BuildStudioCommandsParams): StudioCommandItem[] {
   const createItems: StudioCommandItem[] =
@@ -267,6 +270,15 @@ export function buildStudioCommands({
       icon: <ArrowLeftRight className="w-3.5 h-3.5" />,
       onSelect: onRedo,
     },
+    ...(onChangeAllLabelsCasing
+      ? LABEL_CASE_OPTIONS.map((opt) => ({
+          id: `label-case-${opt.id}`,
+          category: 'Formatting',
+          label: `Convert All Labels to ${opt.label}`,
+          icon: <span className="text-[10px] font-mono font-bold">{opt.example}</span>,
+          onSelect: () => onChangeAllLabelsCasing(opt.id),
+        }))
+      : []),
     {
       id: 'shortcuts',
       category: 'Help',
