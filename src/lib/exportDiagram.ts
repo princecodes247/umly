@@ -164,6 +164,81 @@ export async function exportDiagramAsPng(
   })
 }
 
+function getViewportZoom(viewportEl: HTMLElement): number {
+  const tr = getComputedStyle(viewportEl).transform
+  if (!tr || tr === 'none') return 1
+  try {
+    const matrix = new DOMMatrix(tr)
+    return matrix.a > 0 ? matrix.a : 1
+  } catch {
+    return 1
+  }
+}
+
+function getRenderedFlowBounds(
+  viewportEl: HTMLElement,
+  baseBounds: { x: number; y: number; width: number; height: number },
+  selectedSet?: Set<string>,
+  includedEdgeIds?: Set<string> | null
+): { x: number; y: number; width: number; height: number } {
+  const zoom = getViewportZoom(viewportEl)
+  const vpRect = viewportEl.getBoundingClientRect()
+
+  let minX = baseBounds.x
+  let minY = baseBounds.y
+  let maxX = baseBounds.x + baseBounds.width
+  let maxY = baseBounds.y + baseBounds.height
+
+  const expandFromRect = (r: DOMRect) => {
+    if (r.width === 0 && r.height === 0) return
+    const fx1 = (r.left - vpRect.left) / zoom
+    const fy1 = (r.top - vpRect.top) / zoom
+    const fx2 = (r.right - vpRect.left) / zoom
+    const fy2 = (r.bottom - vpRect.top) / zoom
+    if (fx1 < minX) minX = fx1
+    if (fy1 < minY) minY = fy1
+    if (fx2 > maxX) maxX = fx2
+    if (fy2 > maxY) maxY = fy2
+  }
+
+  viewportEl.querySelectorAll('.react-flow__node').forEach((el) => {
+    const id = el.getAttribute('data-id')
+    if (selectedSet && id && !selectedSet.has(id)) return
+    expandFromRect(el.getBoundingClientRect())
+    // Include any overflowing child labels (e.g. Actor / UseCase external captions)
+    el.querySelectorAll('span, p, div').forEach((child) => {
+      const cr = child.getBoundingClientRect()
+      if (cr.width > 0 && cr.height > 0) {
+        expandFromRect(cr)
+      }
+    })
+  })
+
+  viewportEl.querySelectorAll('.react-flow__edge').forEach((el) => {
+    const id = el.getAttribute('data-id')
+    if (includedEdgeIds && id && !includedEdgeIds.has(id)) return
+    const path = el.querySelector('path.react-flow__edge-path')
+    if (path) {
+      expandFromRect(path.getBoundingClientRect())
+    }
+  })
+
+  if (!selectedSet) {
+    viewportEl
+      .querySelectorAll('.react-flow__edgelabel-renderer > *')
+      .forEach((el) => {
+        expandFromRect(el.getBoundingClientRect())
+      })
+  }
+
+  return {
+    x: minX,
+    y: minY,
+    width: Math.max(1, maxX - minX),
+    height: Math.max(1, maxY - minY),
+  }
+}
+
 export function computeExportDimensions(
   canvasElement: HTMLElement | null,
   options: Pick<
@@ -179,6 +254,10 @@ export function computeExportDimensions(
   let width = canvasElement.clientWidth || 800
   let height = canvasElement.clientHeight || 600
 
+  const viewportEl = canvasElement.querySelector(
+    '.react-flow__viewport'
+  ) as HTMLElement | null
+
   if (boundary === 'custom' && options.customBounds) {
     width = Math.max(80, Math.ceil(options.customBounds.width))
     height = Math.max(80, Math.ceil(options.customBounds.height))
@@ -186,12 +265,18 @@ export function computeExportDimensions(
     const selectedSet = new Set(options.selectedNodeIds)
     const selected = options.nodes.filter((n) => selectedSet.has(n.id))
     if (selected.length > 0) {
-      const bounds = getNodesBounds(selected)
+      let bounds = getNodesBounds(selected)
+      if (viewportEl) {
+        bounds = getRenderedFlowBounds(viewportEl, bounds, selectedSet)
+      }
       width = Math.max(120, Math.ceil(bounds.width + padding * 2))
       height = Math.max(120, Math.ceil(bounds.height + padding * 2))
     }
   } else if (boundary === 'all' && options.nodes && options.nodes.length > 0) {
-    const bounds = getNodesBounds(options.nodes)
+    let bounds = getNodesBounds(options.nodes)
+    if (viewportEl) {
+      bounds = getRenderedFlowBounds(viewportEl, bounds)
+    }
     width = Math.max(120, Math.ceil(bounds.width + padding * 2))
     height = Math.max(120, Math.ceil(bounds.height + padding * 2))
   }
@@ -258,6 +343,8 @@ export async function exportDiagramImage(
     return true
   }
 
+  const tempClonedMarkerSvgs: SVGSVGElement[] = []
+
   try {
     let targetEl: HTMLElement = canvasElement
     let exportWidth: number | undefined
@@ -278,10 +365,15 @@ export async function exportDiagramImage(
       } else if (boundary === 'selection' && selectedSet.size > 0) {
         const selected = nodes.filter((n) => selectedSet.has(n.id))
         if (selected.length > 0) {
-          bounds = getNodesBounds(selected)
+          bounds = getRenderedFlowBounds(
+            viewportEl,
+            getNodesBounds(selected),
+            selectedSet,
+            includedEdgeIds
+          )
         }
       } else if (boundary === 'all' && nodes.length > 0) {
-        bounds = getNodesBounds(nodes)
+        bounds = getRenderedFlowBounds(viewportEl, getNodesBounds(nodes))
       }
 
       if (bounds) {
@@ -293,7 +385,20 @@ export async function exportDiagramImage(
           height: `${exportHeight}px`,
           transform: `translate(${-bounds.x + pad}px, ${-bounds.y + pad}px) scale(1)`,
           transformOrigin: '0 0',
+          color: canvasElement.style.color,
         }
+
+        // React Flow and UmlMarkers render <svg><defs><marker>...</marker></defs></svg>
+        // as siblings of .react-flow__viewport. Clone them into viewportEl for export so
+        // url(#...) markerStart / markerEnd arrowheads resolve in the exported image.
+        const allSvgs = canvasElement.querySelectorAll('svg')
+        allSvgs.forEach((svg) => {
+          if (!viewportEl.contains(svg) && svg.querySelector('marker')) {
+            const clone = svg.cloneNode(true) as SVGSVGElement
+            viewportEl.appendChild(clone)
+            tempClonedMarkerSvgs.push(clone)
+          }
+        })
       }
     }
 
@@ -322,6 +427,7 @@ export async function exportDiagramImage(
     link.href = dataUrl
     link.click()
   } finally {
+    tempClonedMarkerSvgs.forEach((clone) => clone.remove())
     restore()
   }
 }
