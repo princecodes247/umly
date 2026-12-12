@@ -165,7 +165,12 @@ const DfdBaseNode = memo(
     }
 
     const customW = typeof nodeData.width === 'number' ? nodeData.width : dims.w
-    const customH = typeof nodeData.height === 'number' ? nodeData.height : dims.h
+    const customH =
+      typeof nodeData.height === 'number'
+        ? nodeData.height
+        : kind === 'dfdDataStore' && nodeData.physicalImpl?.trim()
+          ? Math.max(dims.h, 62)
+          : dims.h
     const isMultiSelectActive = useIsMultiSelectActive()
     const showSingleSelectionUI = Boolean(selected && !isMultiSelectActive)
     const handleVisibility = showSingleSelectionUI
@@ -370,23 +375,28 @@ const DfdBaseNode = memo(
 
         {kind === 'dfdDataStore' && (
           <div className="w-full h-full flex items-stretch">
-            <div
-              className="w-10 shrink-0 flex items-center justify-center border-r font-mono text-[11px] font-bold"
-              style={{
-                borderColor: 'var(--border-subtle)',
-                backgroundColor: accent.bandBg,
-                color: accent.text,
-              }}
-            >
-              {nodeData.dataStoreId || 'D1'}
-            </div>
+            {nodeData.dataStoreId?.trim() && (
+              <div
+                className="w-10 shrink-0 flex items-center justify-center border-r font-mono text-[11px] font-bold"
+                style={{
+                  borderColor: 'var(--border-subtle)',
+                  backgroundColor: accent.bandBg,
+                  color: accent.text,
+                }}
+              >
+                {nodeData.dataStoreId.trim()}
+              </div>
+            )}
             <div className="flex-1 flex flex-col items-center justify-center px-2.5 py-1 min-w-0">
-              {labelElement}
-              {nodeData.physicalImpl && (
-                <span className="text-[9px] font-mono text-[var(--text-tertiary)] leading-tight truncate max-w-full mt-0.5">
-                  {nodeData.physicalImpl}
+              {nodeData.physicalImpl?.trim() && (
+                <span
+                  className="text-[11px] font-bold leading-tight truncate max-w-full"
+                  style={{ color: accent.text }}
+                >
+                  {nodeData.physicalImpl.trim().replace(/:$/, '')}:
                 </span>
               )}
+              {labelElement}
             </div>
           </div>
         )}
