@@ -96,9 +96,9 @@
         "data": {
           "label": "Customer",
           "nodeType": "erEntity",
-          "erAttributes": [
-            { "id": "a1", "name": "customer_id", "type": "uuid", "isPrimaryKey": true },
-            { "id": "a2", "name": "email", "type": "varchar(180)" }
+          "attributes": [
+            { "id": "a1", "name": "customer_id", "dataType": "uuid", "isPrimaryKey": true },
+            { "id": "a2", "name": "email", "dataType": "varchar(180)" }
           ]
         }
       },
@@ -109,10 +109,10 @@
         "data": {
           "label": "Order",
           "nodeType": "erEntity",
-          "erAttributes": [
-            { "id": "a1", "name": "order_id", "type": "uuid", "isPrimaryKey": true },
-            { "id": "a2", "name": "customer_id", "type": "uuid", "isForeignKey": true },
-            { "id": "a3", "name": "created_at", "type": "timestamp" }
+          "attributes": [
+            { "id": "a1", "name": "order_id", "dataType": "uuid", "isPrimaryKey": true },
+            { "id": "a2", "name": "customer_id", "dataType": "uuid", "isForeignKey": true },
+            { "id": "a3", "name": "created_at", "dataType": "timestamp" }
           ]
         }
       },
@@ -123,12 +123,12 @@
         "data": {
           "label": "OrderItem",
           "nodeType": "erEntity",
-          "erAttributes": [
-            { "id": "a1", "name": "order_item_id", "type": "uuid", "isPrimaryKey": true },
-            { "id": "a2", "name": "order_id", "type": "uuid", "isForeignKey": true },
-            { "id": "a3", "name": "product_id", "type": "uuid", "isForeignKey": true },
-            { "id": "a4", "name": "quantity", "type": "int" },
-            { "id": "a5", "name": "unit_price", "type": "decimal(10,2)" }
+          "attributes": [
+            { "id": "a1", "name": "order_item_id", "dataType": "uuid", "isPrimaryKey": true },
+            { "id": "a2", "name": "order_id", "dataType": "uuid", "isForeignKey": true },
+            { "id": "a3", "name": "product_id", "dataType": "uuid", "isForeignKey": true },
+            { "id": "a4", "name": "quantity", "dataType": "int" },
+            { "id": "a5", "name": "unit_price", "dataType": "decimal(10,2)" }
           ]
         }
       },
@@ -139,10 +139,10 @@
         "data": {
           "label": "Product",
           "nodeType": "erEntity",
-          "erAttributes": [
-            { "id": "a1", "name": "product_id", "type": "uuid", "isPrimaryKey": true },
-            { "id": "a2", "name": "name", "type": "varchar(140)" },
-            { "id": "a3", "name": "price", "type": "decimal(10,2)" }
+          "attributes": [
+            { "id": "a1", "name": "product_id", "dataType": "uuid", "isPrimaryKey": true },
+            { "id": "a2", "name": "name", "dataType": "varchar(140)" },
+            { "id": "a3", "name": "price", "dataType": "decimal(10,2)" }
           ]
         }
       },
@@ -153,20 +153,20 @@
         "data": {
           "label": "Payment",
           "nodeType": "erEntity",
-          "erAttributes": [
-            { "id": "a1", "name": "payment_id", "type": "uuid", "isPrimaryKey": true },
-            { "id": "a2", "name": "order_id", "type": "uuid", "isForeignKey": true },
-            { "id": "a3", "name": "amount", "type": "decimal(10,2)" },
-            { "id": "a4", "name": "status", "type": "varchar(24)" }
+          "attributes": [
+            { "id": "a1", "name": "payment_id", "dataType": "uuid", "isPrimaryKey": true },
+            { "id": "a2", "name": "order_id", "dataType": "uuid", "isForeignKey": true },
+            { "id": "a3", "name": "amount", "dataType": "decimal(10,2)" },
+            { "id": "a4", "name": "status", "dataType": "varchar(24)" }
           ]
         }
       }
     ],
     "edges": [
-      { "id": "e1", "source": "er-cust", "target": "er-order", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "N" } },
-      { "id": "e2", "source": "er-order", "target": "er-item", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "N" } },
-      { "id": "e3", "source": "er-prod", "target": "er-item", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "N" } },
-      { "id": "e4", "source": "er-order", "target": "er-pay", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "0..1" } }
+      { "id": "e1", "source": "er-cust", "target": "er-order", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+      { "id": "e2", "source": "er-order", "target": "er-item", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "one_or_many" } },
+      { "id": "e3", "source": "er-prod", "target": "er-item", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+      { "id": "e4", "source": "er-order", "target": "er-pay", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_one" } }
     ]
   }
 }

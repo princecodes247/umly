@@ -82,10 +82,10 @@
         "data": {
           "label": "Student",
           "nodeType": "erEntity",
-          "erAttributes": [
-            { "id": "a1", "name": "student_id", "type": "uuid", "isPrimaryKey": true },
-            { "id": "a2", "name": "full_name", "type": "varchar(120)" },
-            { "id": "a3", "name": "email", "type": "varchar(180)" }
+          "attributes": [
+            { "id": "a1", "name": "student_id", "dataType": "uuid", "isPrimaryKey": true },
+            { "id": "a2", "name": "full_name", "dataType": "varchar(120)" },
+            { "id": "a3", "name": "email", "dataType": "varchar(180)" }
           ]
         }
       },
@@ -96,11 +96,12 @@
         "data": {
           "label": "Enrollment",
           "nodeType": "erEntity",
-          "erAttributes": [
-            { "id": "a1", "name": "enrollment_id", "type": "uuid", "isPrimaryKey": true },
-            { "id": "a2", "name": "student_id", "type": "uuid", "isForeignKey": true },
-            { "id": "a3", "name": "course_id", "type": "uuid", "isForeignKey": true },
-            { "id": "a4", "name": "grade", "type": "varchar(4)" }
+          "attributes": [
+            { "id": "a1", "name": "enrollment_id", "dataType": "uuid", "isPrimaryKey": true },
+            { "id": "a2", "name": "student_id", "dataType": "uuid", "isForeignKey": true },
+            { "id": "a3", "name": "course_id", "dataType": "uuid", "isForeignKey": true },
+            { "id": "a4", "name": "enrolled_at", "dataType": "timestamp" },
+            { "id": "a5", "name": "grade", "dataType": "varchar(4)" }
           ]
         }
       },
@@ -111,10 +112,10 @@
         "data": {
           "label": "Course",
           "nodeType": "erEntity",
-          "erAttributes": [
-            { "id": "a1", "name": "course_id", "type": "uuid", "isPrimaryKey": true },
-            { "id": "a2", "name": "instructor_id", "type": "uuid", "isForeignKey": true },
-            { "id": "a3", "name": "title", "type": "varchar(120)" }
+          "attributes": [
+            { "id": "a1", "name": "course_id", "dataType": "uuid", "isPrimaryKey": true },
+            { "id": "a2", "name": "instructor_id", "dataType": "uuid", "isForeignKey": true },
+            { "id": "a3", "name": "title", "dataType": "varchar(120)" }
           ]
         }
       },
@@ -125,17 +126,17 @@
         "data": {
           "label": "Instructor",
           "nodeType": "erEntity",
-          "erAttributes": [
-            { "id": "a1", "name": "instructor_id", "type": "uuid", "isPrimaryKey": true },
-            { "id": "a2", "name": "name", "type": "varchar(120)" }
+          "attributes": [
+            { "id": "a1", "name": "instructor_id", "dataType": "uuid", "isPrimaryKey": true },
+            { "id": "a2", "name": "name", "dataType": "varchar(120)" }
           ]
         }
       }
     ],
     "edges": [
-      { "id": "e1", "source": "er-student", "target": "er-enrollment", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "N" } },
-      { "id": "e2", "source": "er-course", "target": "er-enrollment", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "N" } },
-      { "id": "e3", "source": "er-instructor", "target": "er-course", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "N" } }
+      { "id": "e1", "source": "er-student", "target": "er-enrollment", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+      { "id": "e2", "source": "er-course", "target": "er-enrollment", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+      { "id": "e3", "source": "er-instructor", "target": "er-course", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } }
     ]
   }
 }

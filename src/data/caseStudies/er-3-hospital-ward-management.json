@@ -36,52 +36,52 @@
         "id": "n-ward",
         "type": "erEntity",
         "position": { "x": 40, "y": 60 },
-        "data": { "label": "Ward", "nodeType": "erEntity", "erAttributes": [{ "id": "a1", "name": "ward_id", "type": "uuid", "isPrimaryKey": true }, { "id": "a2", "name": "name", "type": "varchar(80)" }] }
+        "data": { "label": "Ward", "nodeType": "erEntity", "attributes": [{ "id": "a1", "name": "ward_id", "dataType": "uuid", "isPrimaryKey": true }, { "id": "a2", "name": "name", "dataType": "varchar(80)" }] }
       },
       {
         "id": "n-bed",
         "type": "erEntity",
         "position": { "x": 310, "y": 60 },
-        "data": { "label": "Bed", "nodeType": "erEntity", "erAttributes": [{ "id": "a1", "name": "bed_id", "type": "uuid", "isPrimaryKey": true }, { "id": "a2", "name": "ward_id", "type": "uuid", "isForeignKey": true }, { "id": "a3", "name": "bed_number", "type": "varchar(16)" }] }
+        "data": { "label": "Bed", "nodeType": "erEntity", "attributes": [{ "id": "a1", "name": "bed_id", "dataType": "uuid", "isPrimaryKey": true }, { "id": "a2", "name": "ward_id", "dataType": "uuid", "isForeignKey": true }, { "id": "a3", "name": "bed_number", "dataType": "varchar(16)" }] }
       },
       {
         "id": "n-pat",
         "type": "erEntity",
         "position": { "x": 580, "y": 60 },
-        "data": { "label": "Patient", "nodeType": "erEntity", "erAttributes": [{ "id": "a1", "name": "patient_id", "type": "uuid", "isPrimaryKey": true }, { "id": "a2", "name": "bed_id", "type": "uuid", "isForeignKey": true }, { "id": "a3", "name": "full_name", "type": "varchar(120)" }] }
+        "data": { "label": "Patient", "nodeType": "erEntity", "attributes": [{ "id": "a1", "name": "patient_id", "dataType": "uuid", "isPrimaryKey": true }, { "id": "a2", "name": "bed_id", "dataType": "uuid", "isForeignKey": true }, { "id": "a3", "name": "full_name", "dataType": "varchar(120)" }] }
       },
       {
         "id": "n-enc",
         "type": "erEntity",
         "position": { "x": 580, "y": 290 },
-        "data": { "label": "Encounter", "nodeType": "erEntity", "erAttributes": [{ "id": "a1", "name": "encounter_id", "type": "uuid", "isPrimaryKey": true }, { "id": "a2", "name": "patient_id", "type": "uuid", "isForeignKey": true }, { "id": "a3", "name": "doctor_id", "type": "uuid", "isForeignKey": true }] }
+        "data": { "label": "Encounter", "nodeType": "erEntity", "attributes": [{ "id": "a1", "name": "encounter_id", "dataType": "uuid", "isPrimaryKey": true }, { "id": "a2", "name": "patient_id", "dataType": "uuid", "isForeignKey": true }, { "id": "a3", "name": "doctor_id", "dataType": "uuid", "isForeignKey": true }] }
       },
       {
         "id": "n-doc",
         "type": "erEntity",
         "position": { "x": 310, "y": 290 },
-        "data": { "label": "Doctor", "nodeType": "erEntity", "erAttributes": [{ "id": "a1", "name": "doctor_id", "type": "uuid", "isPrimaryKey": true }, { "id": "a2", "name": "specialty", "type": "varchar(80)" }] }
+        "data": { "label": "Doctor", "nodeType": "erEntity", "attributes": [{ "id": "a1", "name": "doctor_id", "dataType": "uuid", "isPrimaryKey": true }, { "id": "a2", "name": "specialty", "dataType": "varchar(80)" }] }
       },
       {
         "id": "n-order",
         "type": "erEntity",
         "position": { "x": 850, "y": 290 },
-        "data": { "label": "LabOrder", "nodeType": "erEntity", "erAttributes": [{ "id": "a1", "name": "lab_order_id", "type": "uuid", "isPrimaryKey": true }, { "id": "a2", "name": "encounter_id", "type": "uuid", "isForeignKey": true }, { "id": "a3", "name": "lab_test_id", "type": "uuid", "isForeignKey": true }] }
+        "data": { "label": "LabOrder", "nodeType": "erEntity", "attributes": [{ "id": "a1", "name": "lab_order_id", "dataType": "uuid", "isPrimaryKey": true }, { "id": "a2", "name": "encounter_id", "dataType": "uuid", "isForeignKey": true }, { "id": "a3", "name": "lab_test_id", "dataType": "uuid", "isForeignKey": true }] }
       },
       {
         "id": "n-test",
         "type": "erEntity",
         "position": { "x": 850, "y": 60 },
-        "data": { "label": "LabTest", "nodeType": "erEntity", "erAttributes": [{ "id": "a1", "name": "lab_test_id", "type": "uuid", "isPrimaryKey": true }, { "id": "a2", "name": "code", "type": "varchar(32)" }] }
+        "data": { "label": "LabTest", "nodeType": "erEntity", "attributes": [{ "id": "a1", "name": "lab_test_id", "dataType": "uuid", "isPrimaryKey": true }, { "id": "a2", "name": "code", "dataType": "varchar(32)" }] }
       }
     ],
     "edges": [
-      { "id": "e1", "source": "n-ward", "target": "n-bed", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "N" } },
-      { "id": "e2", "source": "n-bed", "target": "n-pat", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "0..1" } },
-      { "id": "e3", "source": "n-pat", "target": "n-enc", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "N" } },
-      { "id": "e4", "source": "n-doc", "target": "n-enc", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "N" } },
-      { "id": "e5", "source": "n-enc", "target": "n-order", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "N" } },
-      { "id": "e6", "source": "n-test", "target": "n-order", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "N" } }
+      { "id": "e1", "source": "n-ward", "target": "n-bed", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+      { "id": "e2", "source": "n-bed", "target": "n-pat", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_one" } },
+      { "id": "e3", "source": "n-pat", "target": "n-enc", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+      { "id": "e4", "source": "n-doc", "target": "n-enc", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+      { "id": "e5", "source": "n-enc", "target": "n-order", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+      { "id": "e6", "source": "n-test", "target": "n-order", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } }
     ]
   }
 }

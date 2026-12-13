@@ -1,6 +1,10 @@
 import type { Edge, Node } from '@xyflow/react'
 import type { DiagramType } from './diagramStorage'
-import type { UmlNodeData, UmlRelationshipType } from '../types/game'
+import type {
+  ErAttribute,
+  UmlNodeData,
+  UmlRelationshipType,
+} from '../types/game'
 import type {
   CaseStudy,
   CaseStudyEvaluation,
@@ -32,14 +36,20 @@ function singularize(word: string): string {
   return word
 }
 
+function getErAttributes(data: Partial<UmlNodeData>): ErAttribute[] {
+  if (Array.isArray(data.attributes)) {
+    return data.attributes
+  }
+  const legacy = (data as { erAttributes?: unknown }).erAttributes
+  return Array.isArray(legacy) ? (legacy as ErAttribute[]) : []
+}
+
 function getNodeSearchableText(node: Node): string {
   const data = (node.data || {}) as Partial<UmlNodeData>
   const parts: string[] = [data.label || '']
 
-  if (Array.isArray(data.erAttributes)) {
-    for (const attr of data.erAttributes) {
-      parts.push(attr.name)
-    }
+  for (const attr of getErAttributes(data)) {
+    parts.push(attr.name)
   }
   if (Array.isArray(data.classAttributes)) {
     for (const attr of data.classAttributes) {
@@ -57,7 +67,7 @@ function getNodeSearchableText(node: Node): string {
 
 function getNodeMemberCount(node: Node): number {
   const data = (node.data || {}) as Partial<UmlNodeData>
-  const erCount = Array.isArray(data.erAttributes) ? data.erAttributes.length : 0
+  const erCount = getErAttributes(data).length
   const classAttrCount = Array.isArray(data.classAttributes)
     ? data.classAttributes.length
     : 0
@@ -192,7 +202,7 @@ export function auditDiagramSyntax(
     for (const node of nonNoteNodes) {
       const data = (node.data || {}) as Partial<UmlNodeData>
       if (data.nodeType !== 'erEntity' && node.type !== 'erEntity') continue
-      const attrs = Array.isArray(data.erAttributes) ? data.erAttributes : []
+      const attrs = getErAttributes(data)
       const label = data.label || 'Entity'
       if (attrs.length === 0) {
         warnings.push({
