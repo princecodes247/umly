@@ -5,21 +5,21 @@
   "diagramType": "er",
   "difficulty": "Advanced",
   "domain": "Healthcare",
-  "statement": "Design a hospital clinical database. A Ward has many Beds, and a Patient is admitted to one Bed at a time. Each Patient can have multiple Encounters attended by a Doctor (a Doctor attends many Encounters). During an Encounter, a Doctor may place multiple Lab Orders, and each Lab Order references a Lab Test from the hospital catalog.",
+  "statement": "Design the clinical database for a regional hospital. The facility is organized into wards, each containing multiple beds; an admitted patient occupies at most one bed at a time. Over time, a patient may have many clinical visits, each attended by a doctor who sees many patients across different visits. During any visit, the attending doctor can request multiple diagnostic lab orders, with each order referencing a standardized test from the hospital's lab catalog.",
   "deliverables": [],
   "hints": [
-    "Ward (1) -> Bed (N) -> Patient (1) models bed assignment.",
-    "Encounter acts as the central visit record linking Patient (1:N) and Doctor (1:N).",
-    "LabOrder links Encounter (1:N) with LabTest (1:N)."
+    "Separate the physical bed hierarchy (wards -> beds -> admitted patient) from recurring clinical visits.",
+    "Think about what entity ties a specific patient and doctor together for a single clinical visit, and what entity ties that visit to standardized lab tests.",
+    "Connect Ward (1:N) Bed (1:0..1) Patient; link Patient and Doctor (each 1:N) to Encounter/Visit; link Encounter and LabTest (each 1:N) to LabOrder."
   ],
   "concepts": [
     { "id": "ward", "label": "Ward entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["ward", "department", "unit"], "minMembers": 2 },
     { "id": "bed", "label": "Bed entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["bed", "room", "hospital bed"], "minMembers": 2 },
     { "id": "patient", "label": "Patient entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["patient", "patients"], "minMembers": 2 },
     { "id": "doctor", "label": "Doctor entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["doctor", "physician", "clinician"], "minMembers": 2 },
-    { "id": "encounter", "label": "Encounter / Visit entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["encounter", "visit", "consultation", "appointment"], "minMembers": 2 },
-    { "id": "lab-order", "label": "LabOrder entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["lab order", "laborder", "lab_order", "test order"], "minMembers": 2 },
-    { "id": "lab-test", "label": "LabTest catalog entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["lab test", "labtest", "lab_test", "test catalog"], "minMembers": 2 }
+    { "id": "encounter", "label": "Encounter / Visit entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["encounter", "visit", "clinical visit", "patient visit", "consultation", "appointment", "admission"], "minMembers": 2 },
+    { "id": "lab-order", "label": "LabOrder entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["lab order", "laborder", "lab_order", "test order", "diagnostic order", "lab request", "test request"], "minMembers": 2 },
+    { "id": "lab-test", "label": "LabTest catalog entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["lab test", "labtest", "lab_test", "test catalog", "lab catalog", "diagnostic test", "test"], "minMembers": 2 }
   ],
   "relationships": [
     { "id": "r-ward-bed", "label": "Ward linked to Bed", "fromConceptId": "ward", "toConceptId": "bed", "acceptedTypes": ["er"], "directed": false },

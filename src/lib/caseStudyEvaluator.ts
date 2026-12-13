@@ -275,8 +275,10 @@ export function evaluateCaseStudy(
   caseStudy: CaseStudy,
   nodes: Node[],
   edges: Edge[],
-  hintsUsed = 0
+  hintsUsed = 0,
+  options?: { revealedReference?: boolean }
 ): CaseStudyEvaluation {
+  const assisted = Boolean(options?.revealedReference)
   const syntaxWarnings = auditDiagramSyntax(caseStudy.diagramType, nodes, edges)
 
   // 1. Match concepts to user nodes
@@ -378,18 +380,22 @@ export function evaluateCaseStudy(
     score = Math.round(conceptScore + relScore + syntaxScore)
   }
 
+  const clampedScore = Math.max(0, Math.min(100, score))
+
   let summary = ''
-  if (score >= 90 && errorCount === 0) {
+  if (assisted && clampedScore >= 80 && errorCount === 0) {
+    summary =
+      'Matches the core requirements. Because the reference was revealed before passing, stars are locked for this run — reset to earn stars unaided.'
+  } else if (clampedScore >= 90 && errorCount === 0) {
     summary = 'Strong model! You captured the core concepts, relationships, and diagram rules.'
-  } else if (score >= 70) {
-    summary = 'Solid progress. Review the missing concepts or syntax hints to tighten your model.'
+  } else if (clampedScore >= 70) {
+    summary = 'Solid progress. Review the feedback below to tighten your model.'
   } else {
-    summary = 'Keep building—use the checklist below to add missing domain elements and links.'
+    summary = 'Keep building — check the missing counts and refine your model before resubmitting.'
   }
 
-  const clampedScore = Math.max(0, Math.min(100, score))
   const stars =
-    clampedScore >= 80
+    !assisted && clampedScore >= 80
       ? hintsUsed === 0
         ? 3
         : hintsUsed === 1
@@ -407,6 +413,7 @@ export function evaluateCaseStudy(
   return {
     score: clampedScore,
     stars,
+    assisted,
     conceptResults,
     relationshipResults,
     syntaxWarnings,

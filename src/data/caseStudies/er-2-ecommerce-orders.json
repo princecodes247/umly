@@ -5,15 +5,15 @@
   "diagramType": "er",
   "difficulty": "Intermediate",
   "domain": "E-Commerce",
-  "statement": "Model the relational schema for an online store. A Customer can place many Orders, and each Order contains one or more Order Items referencing a Product (storing quantity and unit_price at purchase time). Each Order has at most one Payment record tracking amount, method, and status.",
+  "statement": "Model the relational database for an online storefront. Shoppers can place multiple orders over time, and each order can include one or more products from the catalog. Because catalog prices change later, the system must preserve the quantity and exact unit price paid for each product in an order. An order may also have at most one payment record capturing the amount, payment method, and status.",
   "deliverables": [
-    "Normalize line items and historical pricing into 3NF.",
-    "Distinguish 1:N relationships from optional 1:1 links."
+    "Ensure historical line-item quantities and prices are normalized cleanly.",
+    "Distinguish one-to-many relationships from optional one-to-one links."
   ],
   "hints": [
-    "OrderItem resolves the many-to-many relationship between Order and Product and stores unit_price.",
-    "Use 1:1 Crow's Foot cardinality between Order and Payment.",
-    "Ensure every entity has a Primary Key."
+    "An order contains many products and a product appears in many orders — what table captures quantity and historical price at purchase time?",
+    "Check how Payment relates to Order: an order might still be unpaid, or have a single payment record.",
+    "Connect Customer (1:N) Order, Order (1:N) OrderItem, Product (1:N) OrderItem, and Order (1:0..1) Payment."
   ],
   "concepts": [
     {
@@ -34,14 +34,14 @@
       "id": "order-item",
       "label": "OrderItem line-item entity",
       "acceptedNodeTypes": ["erEntity"],
-      "aliases": ["order item", "order_item", "orderitem", "line item", "order line"],
+      "aliases": ["order item", "order_item", "orderitem", "line item", "line_item", "lineitem", "order line", "order detail", "order_detail", "order product", "order_product", "cart item"],
       "minMembers": 2
     },
     {
       "id": "product",
       "label": "Product entity",
       "acceptedNodeTypes": ["erEntity"],
-      "aliases": ["product", "products", "item", "sku"],
+      "aliases": ["product", "products", "item", "sku", "catalog", "merchandise"],
       "minMembers": 2
     },
     {

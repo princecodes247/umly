@@ -5,22 +5,22 @@
   "diagramType": "class",
   "difficulty": "Easy",
   "domain": "IoT / Smart Home",
-  "statement": "Design an object-oriented model for a smart home hub. A SmartHub manages a collection of independent SmartDevice objects (which can be paired or unpaired without destroying the devices). Both Thermostat and SmartLock inherit from the abstract SmartDevice class, which declares a turnOn() / getStatus() contract.",
+  "statement": "Design an object-oriented model for a smart home controller. A central hub keeps track of paired home devices — devices can be paired or unpaired freely and continue to exist on their own even if the hub is removed. The system currently supports thermostats and smart locks; every device shares common identity and must expose power and status operations, though a generic device cannot be instantiated on its own.",
   "deliverables": [
-    "Identify the abstract base type and concrete subclasses.",
-    "Distinguish shared container ownership from inheritance.",
-    "Add key attributes or methods to each class."
+    "Model the shared base abstraction and its concrete device types.",
+    "Choose the right ownership relationship between the hub and its devices.",
+    "Include key attributes and methods on each class."
   ],
   "hints": [
-    "Mark SmartDevice as an abstract class in the Inspector.",
-    "Thermostat -> SmartDevice and SmartLock -> SmartDevice use Generalization.",
-    "SmartHub -> SmartDevice uses Aggregation (hollow diamond) because devices survive if the hub is replaced."
+    "What common base type should thermostats and smart locks share if a generic device shouldn't be instantiated directly?",
+    "Devices survive independently of the hub — consider whether that's Composition (filled diamond) or Aggregation (hollow diamond).",
+    "Make SmartDevice an abstract class, inherit Thermostat and SmartLock via Generalization, and link SmartHub to SmartDevice via Aggregation."
   ],
   "concepts": [
-    { "id": "hub", "label": "SmartHub class", "acceptedNodeTypes": ["umlClass"], "aliases": ["smarthub", "smart hub", "hub", "controller"], "minMembers": 1 },
-    { "id": "device", "label": "SmartDevice abstract class", "acceptedNodeTypes": ["umlClass"], "aliases": ["smartdevice", "smart device", "device"], "minMembers": 1 },
+    { "id": "hub", "label": "SmartHub class", "acceptedNodeTypes": ["umlClass"], "aliases": ["smarthub", "smart hub", "central hub", "home hub", "hub", "controller", "smart controller"], "minMembers": 1 },
+    { "id": "device", "label": "SmartDevice abstract class", "acceptedNodeTypes": ["umlClass"], "aliases": ["smartdevice", "smart device", "home device", "iot device", "base device", "device"], "minMembers": 1 },
     { "id": "thermostat", "label": "Thermostat subclass", "acceptedNodeTypes": ["umlClass"], "aliases": ["thermostat"], "minMembers": 1 },
-    { "id": "lock", "label": "SmartLock subclass", "acceptedNodeTypes": ["umlClass"], "aliases": ["smartlock", "smart lock", "lock"], "minMembers": 1 }
+    { "id": "lock", "label": "SmartLock subclass", "acceptedNodeTypes": ["umlClass"], "aliases": ["smartlock", "smart lock", "door lock", "lock"], "minMembers": 1 }
   ],
   "relationships": [
     { "id": "r-hub-dev", "label": "SmartHub aggregates SmartDevice", "fromConceptId": "hub", "toConceptId": "device", "acceptedTypes": ["aggregation"], "directed": true },

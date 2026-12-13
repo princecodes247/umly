@@ -80,6 +80,7 @@ export interface SyntaxWarning {
 export interface CaseStudyEvaluation {
   score: number // 0-100
   stars: number // 0-3
+  assisted?: boolean
   conceptResults: ConceptCheckResult[]
   relationshipResults: RelationshipCheckResult[]
   syntaxWarnings: SyntaxWarning[]

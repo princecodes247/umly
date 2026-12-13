@@ -5,16 +5,16 @@
   "diagramType": "er",
   "difficulty": "Easy",
   "domain": "Education",
-  "statement": "Design a database schema for a university registration system. Each Student has an ID, name, and email, and can enroll in many Courses; each Course can have many enrolled Students. Resolve this many-to-many relationship using an Enrollment table that tracks the enrolled_at date and grade. Every Course is taught by one Instructor, while an Instructor can teach many Courses.",
+  "statement": "Design a relational database for a university registration office. The system tracks students (with their name and email) and courses (with a title). A student can take many courses over time, and each course holds many students — the office also needs to record the date a student joined a course and the final grade they earned. Every course is taught by one instructor, while an instructor can teach multiple courses.",
   "deliverables": [
-    "Identify the core tables and assign Primary Keys.",
-    "Resolve any many-to-many relationships with a join table.",
-    "Set Crow's Foot cardinalities on each link."
+    "Identify the core tables and give each one a Primary Key (PK).",
+    "Normalize any many-to-many relationship so per-course dates and grades have a proper home.",
+    "Set Crow's Foot cardinalities on each relationship."
   ],
   "hints": [
-    "Remember to add a Primary Key (PK) attribute to every entity.",
-    "Enrollment sits between Student and Course: Student (1) -> Enrollment (N) and Course (1) -> Enrollment (N).",
-    "Instructor (1) -> Course (N) models the teaching assignment."
+    "Where should a student's grade and enrollment date live if a student takes many courses and each course has many students?",
+    "Relational databases cannot store attributes directly on a many-to-many link — introduce a dedicated table between Student and Course holding both foreign keys plus the grade.",
+    "Link Student (1) -> Enrollment (N), Course (1) -> Enrollment (N), and Instructor (1) -> Course (N)."
   ],
   "concepts": [
     {
@@ -35,14 +35,14 @@
       "id": "enrollment",
       "label": "Enrollment join entity",
       "acceptedNodeTypes": ["erEntity"],
-      "aliases": ["enrollment", "enrollments", "registration"],
+      "aliases": ["enrollment", "enrollments", "registration", "course enrollment", "student course", "student_course", "roster", "takes"],
       "minMembers": 2
     },
     {
       "id": "instructor",
       "label": "Instructor entity",
       "acceptedNodeTypes": ["erEntity"],
-      "aliases": ["instructor", "professor", "lecturer", "teacher"],
+      "aliases": ["instructor", "professor", "lecturer", "teacher", "faculty"],
       "minMembers": 2
     }
   ],

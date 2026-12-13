@@ -18,9 +18,11 @@ import {
   getNextKindForDiagram,
 } from '../components/case-studies/CaseStudyBriefPanel'
 import { ReferenceSolutionSplit } from '../components/case-studies/ReferenceSolutionSplit'
+import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { evaluateCaseStudy } from '../lib/caseStudyEvaluator'
 import {
   clearCaseStudyDraft,
+  getAllCaseStudyProgress,
   getCaseStudyDraft,
   saveCaseStudyDraft,
   saveCaseStudyProgress,
@@ -173,7 +175,10 @@ function CaseStudyWorkspace({
   const [resetKey, setResetKey] = useState(0)
   const [showBrief, setShowBrief] = useState(true)
   const [showReference, setShowReference] = useState(false)
-  const [hasSubmitted, setHasSubmitted] = useState(false)
+  const [showRevealConfirm, setShowRevealConfirm] = useState(false)
+  const [attempts, setAttempts] = useState(0)
+  const [hasPassed, setHasPassed] = useState(false)
+  const [revealedReference, setRevealedReference] = useState(false)
   const [evaluation, setEvaluation] = useState<CaseStudyEvaluation | null>(null)
   const [checkedDeliverables, setCheckedDeliverables] = useState<number[]>([])
   const [highlightedTerms, setHighlightedTerms] = useState<HighlightedTerm[]>([])
@@ -186,6 +191,11 @@ function CaseStudyWorkspace({
   // Hydrate saved draft from localStorage once this case study mounts
   useEffect(() => {
     const draft = getCaseStudyDraft(caseStudy.id)
+    const savedProgress = !isCustom ? getAllCaseStudyProgress()[caseStudy.id] : undefined
+    const alreadyPassed = Boolean(draft?.hasPassed || savedProgress?.completed)
+    if (alreadyPassed) {
+      setHasPassed(true)
+    }
     if (draft) {
       const nodes =
         draft.nodes.length > 0 ? draft.nodes : getInitialNodesForCaseStudy(caseStudy)
@@ -198,18 +208,22 @@ function CaseStudyWorkspace({
       setCheckedDeliverables(draft.checkedDeliverables || [])
       setHighlightedTerms(draft.highlightedTerms || [])
       setHintsUsed(draft.hintsUsed || 0)
-      setHasSubmitted(Boolean(draft.hasSubmitted))
+      setAttempts(draft.attempts || (draft.hasSubmitted ? 1 : 0))
+      setRevealedReference(Boolean(draft.revealedReference))
       setResetKey((k) => k + 1)
     }
     hasHydratedDraftRef.current = true
-  }, [caseStudy])
+  }, [caseStudy, isCustom])
 
   const persistExtraDraftState = useCallback(
     (patch: {
       checkedDeliverables?: number[]
       highlightedTerms?: HighlightedTerm[]
       hintsUsed?: number
+      attempts?: number
       hasSubmitted?: boolean
+      hasPassed?: boolean
+      revealedReference?: boolean
     }) => {
       saveCaseStudyDraft(caseStudy.id, {
         nodes: latestNodesRef.current,
@@ -233,23 +247,46 @@ function CaseStudyWorkspace({
 
   const handleSubmitModel = useCallback(() => {
     if (!caseStudy) return
+    const isAssisted = revealedReference && !hasPassed
     const result = evaluateCaseStudy(
       caseStudy,
       latestNodesRef.current,
       latestEdgesRef.current,
-      hintsUsed
+      hintsUsed,
+      { revealedReference: isAssisted }
     )
+    const nextAttempts = attempts + 1
+    const passedNow = !isAssisted && result.score >= 80
+    const nextHasPassed = hasPassed || passedNow
+
     setEvaluation(result)
-    setHasSubmitted(true)
+    setAttempts(nextAttempts)
+    if (passedNow) {
+      setHasPassed(true)
+    }
     setShowBrief(true)
-    persistExtraDraftState({ hasSubmitted: true })
+    persistExtraDraftState({
+      hasSubmitted: true,
+      attempts: nextAttempts,
+      hasPassed: nextHasPassed,
+    })
     if (!isCustom) {
-      saveCaseStudyProgress(caseStudy.id, result.score, result.stars)
-      if (result.score >= 80) {
+      saveCaseStudyProgress(caseStudy.id, result.score, result.stars, {
+        assisted: isAssisted,
+      })
+      if (passedNow) {
         confetti({ particleCount: 70, spread: 60, origin: { y: 0.65 } })
       }
     }
-  }, [caseStudy, hintsUsed, isCustom, persistExtraDraftState])
+  }, [
+    attempts,
+    caseStudy,
+    hasPassed,
+    hintsUsed,
+    isCustom,
+    persistExtraDraftState,
+    revealedReference,
+  ])
 
   const handleRetry = useCallback(() => {
     setEvaluation(null)
@@ -263,9 +300,10 @@ function CaseStudyWorkspace({
     })
   }, [])
 
-  const handleGiveUpRevealReference = useCallback(() => {
-    setHasSubmitted(true)
-    persistExtraDraftState({ hasSubmitted: true })
+  const handleConfirmRevealReference = useCallback(() => {
+    setShowRevealConfirm(false)
+    setRevealedReference(true)
+    persistExtraDraftState({ hasSubmitted: true, revealedReference: true })
     setShowBrief(false)
     setShowReference(true)
   }, [persistExtraDraftState])
@@ -282,9 +320,11 @@ function CaseStudyWorkspace({
     setCheckedDeliverables([])
     setHighlightedTerms([])
     setHintsUsed(0)
-    setHasSubmitted(false)
+    setAttempts(0)
+    setRevealedReference(false)
     setEvaluation(null)
     setShowReference(false)
+    setShowBrief(true)
     setResetKey((k) => k + 1)
   }, [caseStudy])
 
@@ -307,11 +347,19 @@ function CaseStudyWorkspace({
     latestNodesRef.current = refNodes
     latestEdgesRef.current = refEdges
     setUserNodeCount(refNodes.filter((n) => n.type !== 'boundary').length)
-    saveCaseStudyDraft(caseStudy.id, { nodes: refNodes, edges: refEdges })
+    const markRevealed = !hasPassed || revealedReference
+    if (!hasPassed) {
+      setRevealedReference(true)
+    }
+    saveCaseStudyDraft(caseStudy.id, {
+      nodes: refNodes,
+      edges: refEdges,
+      revealedReference: markRevealed,
+    })
     setSeedNodes(refNodes)
     setSeedEdges(refEdges)
     setResetKey((k) => k + 1)
-  }, [caseStudy])
+  }, [caseStudy, hasPassed, revealedReference])
 
   const handleToggleDeliverable = useCallback(
     (index: number) => {
@@ -480,7 +528,7 @@ function CaseStudyWorkspace({
           </button>
         ) : (
           !isCustom &&
-          hasSubmitted && (
+          (hasPassed || revealedReference) && (
             <button
               type="button"
               onClick={handleToggleReference}
@@ -530,9 +578,11 @@ function CaseStudyWorkspace({
               onRemoveHighlightedTerm={handleRemoveHighlightedTerm}
               onCycleHighlightedTermKind={handleCycleHighlightedTermKind}
               hintsUsed={hintsUsed}
+              attempts={attempts}
               onRevealHint={handleRevealHint}
               evaluation={evaluation}
-              hasSubmitted={hasSubmitted}
+              hasPassed={hasPassed}
+              revealedReference={revealedReference}
               hasNextCase={Boolean(nextCaseStudy)}
               showReference={showReference}
               onSubmitModel={handleSubmitModel}
@@ -545,7 +595,7 @@ function CaseStudyWorkspace({
                 })
               }}
               onToggleReference={handleToggleReference}
-              onGiveUpRevealReference={handleGiveUpRevealReference}
+              onRequestRevealReference={() => setShowRevealConfirm(true)}
             />
           </div>
         )}
@@ -591,6 +641,17 @@ function CaseStudyWorkspace({
           />
         )}
       </div>
+
+      <ConfirmDialog
+        isOpen={showRevealConfirm}
+        title="Reveal Reference Solution?"
+        description="Viewing the reference before passing locks stars (0★) for this run. You can reset the canvas anytime to earn stars unaided."
+        confirmLabel="Reveal Reference"
+        cancelLabel="Keep Trying"
+        variant="default"
+        onConfirm={handleConfirmRevealReference}
+        onCancel={() => setShowRevealConfirm(false)}
+      />
     </main>
   )
 }
