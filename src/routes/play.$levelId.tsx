@@ -249,6 +249,7 @@ function PlayLevelPage() {
       <UmlCheatsheetModal
         isOpen={showCheatsheet}
         onClose={() => setShowCheatsheet(false)}
+        defaultDiagramType={level.diagramType}
       />
     </div>
   )

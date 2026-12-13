@@ -3026,6 +3026,7 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
       {puzzle?.customHeader ?? (
         <StudioToolbar
           title={title}
+          diagramType={diagramType}
           onTitleChange={setTitle}
           onUndo={handleUndo}
           onRedo={handleRedo}

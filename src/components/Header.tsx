@@ -138,6 +138,7 @@ export default function Header() {
       <UmlCheatsheetModal
         isOpen={showCheatsheet}
         onClose={() => setShowCheatsheet(false)}
+        defaultDiagramType={currentLevel?.diagramType}
       />
     </>
   )

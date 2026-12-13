@@ -20,7 +20,7 @@ import {
   Plus,
   Share2,
 } from 'lucide-react'
-import type { DiagramSnapshot } from '../../lib/diagramStorage'
+import type { DiagramSnapshot, DiagramType } from '../../lib/diagramStorage'
 import ThemeToggle from '../ThemeToggle'
 import { UmlyLogo } from '../ui/UmlyLogo'
 import { UmlCheatsheetModal } from '../game/UmlCheatsheetModal'
@@ -33,6 +33,7 @@ import {
 
 interface StudioToolbarProps {
   title: string
+  diagramType?: DiagramType
   onTitleChange: (newTitle: string) => void
   onUndo: () => void
   onRedo: () => void
@@ -59,6 +60,7 @@ interface StudioToolbarProps {
 
 export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   title,
+  diagramType,
   onTitleChange,
   onUndo,
   onRedo,
@@ -560,7 +562,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                   <div className="flex flex-col">
                     <span className="font-medium">Notation Guide</span>
                     <span className="text-[10px] text-[var(--text-tertiary)]">
-                      UML 2.5 use case symbols & rules
+                      Symbols, connectors &amp; key rules
                     </span>
                   </div>
                 </button>
@@ -588,6 +590,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
       <UmlCheatsheetModal
         isOpen={showCheatsheet}
         onClose={() => setShowCheatsheet(false)}
+        defaultDiagramType={diagramType}
       />
 
       {/* New Project / Diagram Modal (Centralized New Project Flow) */}
