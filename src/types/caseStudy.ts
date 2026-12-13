@@ -38,6 +38,8 @@ export interface CaseStudyReferenceEdge {
 
 export interface CaseStudyDiagramSpec {
   diagramType: PuzzleDiagramType
+  /** Optional perspective-specific statement override */
+  statement?: string
   /** Optional short focus note shown for this diagram perspective */
   scopeNote?: string
   deliverables: string[]

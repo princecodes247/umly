@@ -16,6 +16,7 @@ export function getCaseStudyDiagrams(cs: CaseStudy): CaseStudyDiagramSpec[] {
   return [
     {
       diagramType: cs.diagramType,
+      statement: cs.statement,
       scopeNote: cs.scopeNote,
       deliverables: cs.deliverables,
       hints: cs.hints,
@@ -52,6 +53,7 @@ export function resolveCaseStudyForDiagram(
   return {
     ...cs,
     diagramType: chosen.diagramType,
+    statement: chosen.statement ?? cs.statement,
     scopeNote: chosen.scopeNote ?? cs.scopeNote,
     deliverables: chosen.deliverables,
     hints: chosen.hints,

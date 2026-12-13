@@ -317,38 +317,42 @@
     },
     {
       "diagramType": "er",
-      "scopeNote": "Design the relational schema capturing customers, menu items, orders with per-dish kitchen status, payments, feedback, staff, and inventory.",
+      "statement": "A restaurant requires a database to manage its daily operations, covering three main areas: Orders, Sales, and Restaurant Records.\n\nOrders: Customers can place dine-in or takeaway orders containing multiple menu items. Chefs and waiters update the status of orders throughout preparation and service. Customers can also provide feedback on their experience.\n\nSales: The restaurant records customer payments, including payment methods and transaction details. The manager uses this information to generate sales reports and monitor financial performance.\n\nRestaurant Records: The restaurant maintains information about staff, menu items, and ingredient inventory. Menu items may require multiple ingredients. The manager is responsible for maintaining these records and monitoring stock availability.",
+      "scopeNote": "Design a normalized relational schema covering Orders, Sales, and Restaurant Records — resolving all many-to-many relationships cleanly.",
       "deliverables": [],
       "hints": [
-        "Notice the difference between overall order status (tracked by waiters) and individual dish preparation status (updated by chefs) — what table separates those cleanly?",
-        "Connect Customer, Staff, Payment, and Feedback to Order, and store ingredients/supplies in an Inventory table.",
-        "Core entities: Customer (1:N) Order, Order (1:N) OrderItem, MenuItem (1:N) OrderItem, Staff (1:N) Order, Order (1:0..1) Payment, Customer (1:N) Feedback, plus InventoryItem."
+        "Look for two separate many-to-many relationships that need join tables: orders containing multiple menu items, and menu items requiring multiple ingredients.",
+        "Keep staff roles unified in a single Staff table (with a role column) rather than splitting Chef/Waiter/Manager tables, and treat sales reports as derived from Payment and Order records.",
+        "Link Customer (1:N) Order (1:N) OrderItem (N:1) MenuItem; MenuItem (1:N) MenuItemIngredient (N:1) Ingredient; Order (1:0..1) Payment; Customer (1:N) Feedback; and Staff (1:N) Order."
       ],
       "concepts": [
         { "id": "customer", "label": "Customer entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["customer", "customers", "diner", "guest"], "minMembers": 2 },
         { "id": "order", "label": "Order entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["order", "orders", "customer order"], "minMembers": 2 },
-        { "id": "order-item", "label": "OrderItem / Dish line-item entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["order item", "order_item", "orderitem", "order dish", "dish order", "order_dish", "line item", "order line"], "minMembers": 2 },
+        { "id": "order-item", "label": "OrderItem join entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["order item", "order_item", "orderitem", "order dish", "dish order", "order_dish", "line item", "order line"], "minMembers": 2 },
         { "id": "menu-item", "label": "MenuItem entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["menu item", "menu_item", "menuitem", "food item", "dish", "menu"], "minMembers": 2 },
+        { "id": "menu-ingredient", "label": "MenuItemIngredient / Recipe join entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["menu item ingredient", "menu_item_ingredient", "menuitemingredient", "recipe", "recipes", "menu ingredient", "dish ingredient", "ingredient usage", "recipe item"], "minMembers": 2 },
+        { "id": "inventory", "label": "Ingredient / Inventory entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["ingredient", "ingredients", "inventory", "inventory item", "supply", "supplies", "stock"], "minMembers": 2 },
         { "id": "payment", "label": "Payment entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["payment", "payments", "transaction", "bill", "receipt"], "minMembers": 2 },
         { "id": "feedback", "label": "Feedback entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["feedback", "review", "reviews", "rating"], "minMembers": 2 },
-        { "id": "staff", "label": "Staff entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["staff", "employee", "employees", "waiter", "staff member"], "minMembers": 2 },
-        { "id": "inventory", "label": "Inventory / Ingredient entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["inventory", "inventory item", "ingredient", "ingredients", "supply", "supplies", "stock"], "minMembers": 2 }
+        { "id": "staff", "label": "Staff entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["staff", "employee", "employees", "staff member"], "minMembers": 2 }
       ],
       "relationships": [
         { "id": "er-cust-order", "label": "Customer linked to Order", "fromConceptId": "customer", "toConceptId": "order", "acceptedTypes": ["er"], "directed": false },
         { "id": "er-order-item", "label": "Order linked to OrderItem", "fromConceptId": "order", "toConceptId": "order-item", "acceptedTypes": ["er"], "directed": false },
         { "id": "er-menu-item", "label": "MenuItem linked to OrderItem", "fromConceptId": "menu-item", "toConceptId": "order-item", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-menu-recipe", "label": "MenuItem linked to MenuItemIngredient", "fromConceptId": "menu-item", "toConceptId": "menu-ingredient", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-ing-recipe", "label": "Ingredient linked to MenuItemIngredient", "fromConceptId": "inventory", "toConceptId": "menu-ingredient", "acceptedTypes": ["er"], "directed": false },
         { "id": "er-order-pay", "label": "Order linked to Payment", "fromConceptId": "order", "toConceptId": "payment", "acceptedTypes": ["er"], "directed": false },
         { "id": "er-cust-fb", "label": "Customer linked to Feedback", "fromConceptId": "customer", "toConceptId": "feedback", "acceptedTypes": ["er"], "directed": false },
         { "id": "er-staff-order", "label": "Staff linked to Order", "fromConceptId": "staff", "toConceptId": "order", "acceptedTypes": ["er"], "directed": false }
       ],
       "referenceSolution": {
-        "explanation": "Order stores overall dining/takeaway type and serving status, while OrderItem resolves the M:N link with MenuItem and holds per-dish preparation status updated by chefs. Payment links 1:0..1 to Order (feeding sales reports), Feedback links to Customer/Order, Staff tracks employees by role, and InventoryItem tracks ingredient stock.",
+        "explanation": "Two join tables normalize the schema into 3NF: OrderItem resolves Order ↔ MenuItem (holding quantity and dish status), and MenuItemIngredient resolves MenuItem ↔ Ingredient (holding required ingredient quantities). Staff stays unified via a role column, while Sales Reports are queried directly from Payment and Order records.",
         "nodes": [
           {
             "id": "er-cust",
             "type": "erEntity",
-            "position": { "x": 40, "y": 60 },
+            "position": { "x": 40, "y": 40 },
             "data": {
               "label": "Customer",
               "nodeType": "erEntity",
@@ -362,14 +366,14 @@
           {
             "id": "er-order",
             "type": "erEntity",
-            "position": { "x": 330, "y": 60 },
+            "position": { "x": 330, "y": 40 },
             "data": {
               "label": "Order",
               "nodeType": "erEntity",
               "attributes": [
                 { "id": "a1", "name": "order_id", "dataType": "uuid", "isPrimaryKey": true },
                 { "id": "a2", "name": "customer_id", "dataType": "uuid", "isForeignKey": true },
-                { "id": "a3", "name": "waiter_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a3", "name": "staff_id", "dataType": "uuid", "isForeignKey": true },
                 { "id": "a4", "name": "order_type", "dataType": "varchar(16)" },
                 { "id": "a5", "name": "status", "dataType": "varchar(24)" }
               ]
@@ -378,7 +382,7 @@
           {
             "id": "er-oitem",
             "type": "erEntity",
-            "position": { "x": 630, "y": 60 },
+            "position": { "x": 630, "y": 40 },
             "data": {
               "label": "OrderItem",
               "nodeType": "erEntity",
@@ -394,7 +398,7 @@
           {
             "id": "er-menu",
             "type": "erEntity",
-            "position": { "x": 920, "y": 60 },
+            "position": { "x": 930, "y": 40 },
             "data": {
               "label": "MenuItem",
               "nodeType": "erEntity",
@@ -409,22 +413,23 @@
           {
             "id": "er-fb",
             "type": "erEntity",
-            "position": { "x": 40, "y": 320 },
+            "position": { "x": 40, "y": 310 },
             "data": {
               "label": "Feedback",
               "nodeType": "erEntity",
               "attributes": [
                 { "id": "a1", "name": "feedback_id", "dataType": "uuid", "isPrimaryKey": true },
                 { "id": "a2", "name": "customer_id", "dataType": "uuid", "isForeignKey": true },
-                { "id": "a3", "name": "rating", "dataType": "int" },
-                { "id": "a4", "name": "comment", "dataType": "text" }
+                { "id": "a3", "name": "order_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a4", "name": "rating", "dataType": "int" },
+                { "id": "a5", "name": "comment", "dataType": "text" }
               ]
             }
           },
           {
             "id": "er-pay",
             "type": "erEntity",
-            "position": { "x": 330, "y": 330 },
+            "position": { "x": 330, "y": 320 },
             "data": {
               "label": "Payment",
               "nodeType": "erEntity",
@@ -432,14 +437,15 @@
                 { "id": "a1", "name": "payment_id", "dataType": "uuid", "isPrimaryKey": true },
                 { "id": "a2", "name": "order_id", "dataType": "uuid", "isForeignKey": true },
                 { "id": "a3", "name": "amount", "dataType": "decimal(10,2)" },
-                { "id": "a4", "name": "paid_at", "dataType": "timestamp" }
+                { "id": "a4", "name": "method", "dataType": "varchar(24)" },
+                { "id": "a5", "name": "paid_at", "dataType": "timestamp" }
               ]
             }
           },
           {
             "id": "er-staff",
             "type": "erEntity",
-            "position": { "x": 630, "y": 330 },
+            "position": { "x": 630, "y": 320 },
             "data": {
               "label": "Staff",
               "nodeType": "erEntity",
@@ -451,16 +457,30 @@
             }
           },
           {
+            "id": "er-recipe",
+            "type": "erEntity",
+            "position": { "x": 930, "y": 290 },
+            "data": {
+              "label": "MenuItemIngredient",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "menu_item_id", "dataType": "uuid", "isPrimaryKey": true, "isForeignKey": true },
+                { "id": "a2", "name": "ingredient_id", "dataType": "uuid", "isPrimaryKey": true, "isForeignKey": true },
+                { "id": "a3", "name": "quantity_required", "dataType": "decimal(10,2)" }
+              ]
+            }
+          },
+          {
             "id": "er-inv",
             "type": "erEntity",
-            "position": { "x": 920, "y": 330 },
+            "position": { "x": 930, "y": 490 },
             "data": {
-              "label": "InventoryItem",
+              "label": "Ingredient",
               "nodeType": "erEntity",
               "attributes": [
                 { "id": "a1", "name": "ingredient_id", "dataType": "uuid", "isPrimaryKey": true },
                 { "id": "a2", "name": "name", "dataType": "varchar(120)" },
-                { "id": "a3", "name": "quantity", "dataType": "decimal(10,2)" },
+                { "id": "a3", "name": "stock_quantity", "dataType": "decimal(10,2)" },
                 { "id": "a4", "name": "unit", "dataType": "varchar(16)" }
               ]
             }
@@ -470,21 +490,23 @@
           { "id": "e1", "source": "er-cust", "target": "er-order", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
           { "id": "e2", "source": "er-order", "target": "er-oitem", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "one_or_many" } },
           { "id": "e3", "source": "er-menu", "target": "er-oitem", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
-          { "id": "e4", "source": "er-order", "target": "er-pay", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_one" } },
-          { "id": "e5", "source": "er-cust", "target": "er-fb", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
-          { "id": "e6", "source": "er-staff", "target": "er-order", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
-          { "id": "e7", "source": "er-menu", "target": "er-inv", "data": { "relationshipType": "er", "erSourceCardinality": "zero_or_many", "erTargetCardinality": "zero_or_many" } }
+          { "id": "e4", "source": "er-menu", "target": "er-recipe", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "one_or_many" } },
+          { "id": "e5", "source": "er-inv", "target": "er-recipe", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+          { "id": "e6", "source": "er-order", "target": "er-pay", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_one" } },
+          { "id": "e7", "source": "er-cust", "target": "er-fb", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+          { "id": "e8", "source": "er-staff", "target": "er-order", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } }
         ]
       }
     },
     {
       "diagramType": "class",
-      "scopeNote": "Model the domain classes, staff inheritance hierarchy, order composition, menu catalog, payments, and inventory management.",
+      "statement": "A restaurant requires an object-oriented model to manage its daily operations, covering three main areas: Orders, Sales, and Restaurant Records.\n\nOrders: Customers can place dine-in or takeaway orders containing multiple menu items. Chefs and waiters update the status of orders throughout preparation and service. Customers can also provide feedback on their experience.\n\nSales: The restaurant records customer payments, including payment methods and transaction details. The manager uses this information to generate sales reports and monitor financial performance.\n\nRestaurant Records: The restaurant maintains information about staff, menu items, and ingredient inventory. Menu items may require multiple ingredients. The manager is responsible for maintaining these records and monitoring stock availability.",
+      "scopeNote": "Model the classes and relationships across Orders, Sales, and Restaurant Records — including staff specialization, order composition, feedback, payments, and menu ingredients.",
       "deliverables": [],
       "hints": [
-        "Chefs, waiters, and managers are all restaurant staff with specialized behaviors — consider factoring shared staff state into a base class.",
-        "An Order owns its individual OrderItem entries (destroyed if the order is removed), while referencing reusable MenuItem catalog entries.",
-        "Inherit Chef, Waiter, and Manager from Staff via Generalization; compose OrderItem inside Order; associate Order with Customer and Payment, and OrderItem with MenuItem."
+        "Organize classes around the three brief areas: Orders (Customer, Order, OrderItem, Feedback), Sales (Payment), and Restaurant Records (Staff hierarchy, MenuItem, Ingredient).",
+        "Model Order -> OrderItem as Composition (line items don't outlive their order), Chef/Waiter/Manager as specializations of Staff, and link MenuItem to its required Ingredients.",
+        "Inherit Chef, Waiter, and Manager from abstract Staff; compose OrderItem in Order; link OrderItem to MenuItem, MenuItem to Ingredient (Aggregation or Association), Order to Payment, and Customer to Order and Feedback."
       ],
       "concepts": [
         { "id": "staff", "label": "Staff base class", "acceptedNodeTypes": ["umlClass"], "aliases": ["staff", "employee", "staffmember", "staff member"], "minMembers": 1 },
@@ -496,40 +518,46 @@
         { "id": "order-item", "label": "OrderItem class", "acceptedNodeTypes": ["umlClass"], "aliases": ["orderitem", "order item", "dishitem", "orderdish", "lineitem"], "minMembers": 1 },
         { "id": "menu-item", "label": "MenuItem class", "acceptedNodeTypes": ["umlClass"], "aliases": ["menuitem", "menu item", "fooditem", "dish", "menu"], "minMembers": 1 },
         { "id": "payment", "label": "Payment class", "acceptedNodeTypes": ["umlClass"], "aliases": ["payment", "transaction", "bill"], "minMembers": 1 },
-        { "id": "inventory", "label": "InventoryItem class", "acceptedNodeTypes": ["umlClass"], "aliases": ["inventoryitem", "inventory", "ingredient", "supply", "stock"], "minMembers": 1 }
+        { "id": "feedback", "label": "Feedback class", "acceptedNodeTypes": ["umlClass"], "aliases": ["feedback", "review", "rating"], "minMembers": 1 },
+        { "id": "inventory", "label": "Ingredient / InventoryItem class", "acceptedNodeTypes": ["umlClass"], "aliases": ["ingredient", "ingredients", "inventoryitem", "inventory", "supply", "stock"], "minMembers": 1 }
       ],
       "relationships": [
         { "id": "c-chef-staff", "label": "Chef generalizes Staff", "fromConceptId": "chef", "toConceptId": "staff", "acceptedTypes": ["generalization"], "directed": true },
         { "id": "c-waiter-staff", "label": "Waiter generalizes Staff", "fromConceptId": "waiter", "toConceptId": "staff", "acceptedTypes": ["generalization"], "directed": true },
         { "id": "c-mgr-staff", "label": "Manager generalizes Staff", "fromConceptId": "manager", "toConceptId": "staff", "acceptedTypes": ["generalization"], "directed": true },
         { "id": "c-cust-order", "label": "Customer associates with Order", "fromConceptId": "customer", "toConceptId": "order", "acceptedTypes": ["association"], "directed": false },
+        { "id": "c-cust-fb", "label": "Customer associates with Feedback", "fromConceptId": "customer", "toConceptId": "feedback", "acceptedTypes": ["association"], "directed": false },
         { "id": "c-order-item", "label": "Order composes OrderItem", "fromConceptId": "order", "toConceptId": "order-item", "acceptedTypes": ["composition"], "directed": true },
         { "id": "c-item-menu", "label": "OrderItem associates with MenuItem", "fromConceptId": "order-item", "toConceptId": "menu-item", "acceptedTypes": ["association"], "directed": false },
+        { "id": "c-menu-ing", "label": "MenuItem aggregates / references Ingredient", "fromConceptId": "menu-item", "toConceptId": "inventory", "acceptedTypes": ["aggregation", "association"], "directed": false },
         { "id": "c-order-pay", "label": "Order associates with Payment", "fromConceptId": "order", "toConceptId": "payment", "acceptedTypes": ["association"], "directed": false }
       ],
       "referenceSolution": {
-        "explanation": "Chef, Waiter, and Manager specialize the abstract Staff base class. Customer places Orders, each Order strictly composes its OrderItems (holding dish-level kitchen status), each OrderItem references a MenuItem, and Payment links to Order. Manager oversees MenuItem and InventoryItem.",
+        "explanation": "Chef, Waiter, and Manager inherit from abstract Staff. Customer places Orders and submits Feedback; each Order strictly composes OrderItems and links to Payment. OrderItem references MenuItem, which aggregates shared Ingredients from inventory (so ingredients exist independently of any single dish).",
         "nodes": [
-          { "id": "c-staff", "type": "umlClass", "position": { "x": 280, "y": 30 }, "data": { "label": "Staff", "nodeType": "umlClass", "classKind": "abstract", "classAttributes": [{ "id": "a1", "visibility": "#", "name": "staffId", "type": "string" }, { "id": "a2", "visibility": "#", "name": "name", "type": "string" }], "classMethods": [] } },
-          { "id": "c-chef", "type": "umlClass", "position": { "x": 40, "y": 210 }, "data": { "label": "Chef", "nodeType": "umlClass", "classKind": "class", "classAttributes": [], "classMethods": [{ "id": "m1", "visibility": "+", "name": "updateDishStatus", "params": "item: OrderItem", "returnType": "void" }] } },
-          { "id": "c-waiter", "type": "umlClass", "position": { "x": 280, "y": 210 }, "data": { "label": "Waiter", "nodeType": "umlClass", "classKind": "class", "classAttributes": [], "classMethods": [{ "id": "m1", "visibility": "+", "name": "serveOrder", "params": "order: Order", "returnType": "void" }] } },
-          { "id": "c-mgr", "type": "umlClass", "position": { "x": 520, "y": 210 }, "data": { "label": "Manager", "nodeType": "umlClass", "classKind": "class", "classAttributes": [], "classMethods": [{ "id": "m1", "visibility": "+", "name": "generateSalesReport", "params": "", "returnType": "Report" }] } },
-          { "id": "c-cust", "type": "umlClass", "position": { "x": 40, "y": 420 }, "data": { "label": "Customer", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "name", "type": "string" }], "classMethods": [{ "id": "m1", "visibility": "+", "name": "provideFeedback", "params": "rating: number", "returnType": "void" }] } },
-          { "id": "c-order", "type": "umlClass", "position": { "x": 280, "y": 410 }, "data": { "label": "Order", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "orderType", "type": "string" }, { "id": "a2", "visibility": "-", "name": "status", "type": "string" }], "classMethods": [{ "id": "m1", "visibility": "+", "name": "updateStatus", "params": "s: string", "returnType": "void" }] } },
-          { "id": "c-oitem", "type": "umlClass", "position": { "x": 540, "y": 410 }, "data": { "label": "OrderItem", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "quantity", "type": "number" }, { "id": "a2", "visibility": "-", "name": "dishStatus", "type": "string" }], "classMethods": [] } },
-          { "id": "c-menu", "type": "umlClass", "position": { "x": 800, "y": 410 }, "data": { "label": "MenuItem", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "name", "type": "string" }, { "id": "a2", "visibility": "-", "name": "price", "type": "number" }], "classMethods": [] } },
-          { "id": "c-pay", "type": "umlClass", "position": { "x": 280, "y": 600 }, "data": { "label": "Payment", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "amount", "type": "number" }, { "id": "a2", "visibility": "-", "name": "method", "type": "string" }], "classMethods": [] } },
-          { "id": "c-inv", "type": "umlClass", "position": { "x": 800, "y": 210 }, "data": { "label": "InventoryItem", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "name", "type": "string" }, { "id": "a2", "visibility": "-", "name": "stockLevel", "type": "number" }], "classMethods": [] } }
+          { "id": "c-staff", "type": "umlClass", "position": { "x": 280, "y": 20 }, "data": { "label": "Staff", "nodeType": "umlClass", "classKind": "abstract", "classAttributes": [{ "id": "a1", "visibility": "#", "name": "staffId", "type": "string" }, { "id": "a2", "visibility": "#", "name": "name", "type": "string" }], "classMethods": [] } },
+          { "id": "c-chef", "type": "umlClass", "position": { "x": 40, "y": 195 }, "data": { "label": "Chef", "nodeType": "umlClass", "classKind": "class", "classAttributes": [], "classMethods": [{ "id": "m1", "visibility": "+", "name": "updatePrepStatus", "params": "order: Order", "returnType": "void" }] } },
+          { "id": "c-waiter", "type": "umlClass", "position": { "x": 280, "y": 195 }, "data": { "label": "Waiter", "nodeType": "umlClass", "classKind": "class", "classAttributes": [], "classMethods": [{ "id": "m1", "visibility": "+", "name": "markServed", "params": "order: Order", "returnType": "void" }] } },
+          { "id": "c-mgr", "type": "umlClass", "position": { "x": 540, "y": 195 }, "data": { "label": "Manager", "nodeType": "umlClass", "classKind": "class", "classAttributes": [], "classMethods": [{ "id": "m1", "visibility": "+", "name": "generateSalesReport", "params": "", "returnType": "Report" }] } },
+          { "id": "c-cust", "type": "umlClass", "position": { "x": 40, "y": 395 }, "data": { "label": "Customer", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "name", "type": "string" }], "classMethods": [{ "id": "m1", "visibility": "+", "name": "placeOrder", "params": "", "returnType": "Order" }] } },
+          { "id": "c-fb", "type": "umlClass", "position": { "x": 40, "y": 585 }, "data": { "label": "Feedback", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "rating", "type": "number" }, { "id": "a2", "visibility": "-", "name": "comment", "type": "string" }], "classMethods": [] } },
+          { "id": "c-order", "type": "umlClass", "position": { "x": 280, "y": 395 }, "data": { "label": "Order", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "orderType", "type": "string" }, { "id": "a2", "visibility": "-", "name": "status", "type": "string" }], "classMethods": [{ "id": "m1", "visibility": "+", "name": "updateStatus", "params": "s: string", "returnType": "void" }] } },
+          { "id": "c-pay", "type": "umlClass", "position": { "x": 280, "y": 595 }, "data": { "label": "Payment", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "amount", "type": "number" }, { "id": "a2", "visibility": "-", "name": "method", "type": "string" }, { "id": "a3", "visibility": "-", "name": "transactionRef", "type": "string" }], "classMethods": [] } },
+          { "id": "c-oitem", "type": "umlClass", "position": { "x": 540, "y": 395 }, "data": { "label": "OrderItem", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "quantity", "type": "number" }, { "id": "a2", "visibility": "-", "name": "status", "type": "string" }], "classMethods": [] } },
+          { "id": "c-menu", "type": "umlClass", "position": { "x": 800, "y": 395 }, "data": { "label": "MenuItem", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "name", "type": "string" }, { "id": "a2", "visibility": "-", "name": "price", "type": "number" }], "classMethods": [] } },
+          { "id": "c-inv", "type": "umlClass", "position": { "x": 800, "y": 195 }, "data": { "label": "Ingredient", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "name", "type": "string" }, { "id": "a2", "visibility": "-", "name": "stockQuantity", "type": "number" }], "classMethods": [] } }
         ],
         "edges": [
           { "id": "e1", "source": "c-chef", "target": "c-staff", "data": { "relationshipType": "generalization" } },
           { "id": "e2", "source": "c-waiter", "target": "c-staff", "data": { "relationshipType": "generalization" } },
           { "id": "e3", "source": "c-mgr", "target": "c-staff", "data": { "relationshipType": "generalization" } },
           { "id": "e4", "source": "c-cust", "target": "c-order", "data": { "relationshipType": "association" } },
-          { "id": "e5", "source": "c-order", "target": "c-oitem", "data": { "relationshipType": "composition" } },
-          { "id": "e6", "source": "c-oitem", "target": "c-menu", "data": { "relationshipType": "association" } },
-          { "id": "e7", "source": "c-order", "target": "c-pay", "data": { "relationshipType": "association" } },
-          { "id": "e8", "source": "c-mgr", "target": "c-inv", "data": { "relationshipType": "association" } }
+          { "id": "e5", "source": "c-cust", "target": "c-fb", "data": { "relationshipType": "association" } },
+          { "id": "e6", "source": "c-order", "target": "c-oitem", "data": { "relationshipType": "composition" } },
+          { "id": "e7", "source": "c-oitem", "target": "c-menu", "data": { "relationshipType": "association" } },
+          { "id": "e8", "source": "c-menu", "target": "c-inv", "data": { "relationshipType": "aggregation" } },
+          { "id": "e9", "source": "c-order", "target": "c-pay", "data": { "relationshipType": "association" } },
+          { "id": "e10", "source": "c-mgr", "target": "c-inv", "data": { "relationshipType": "association" } }
         ]
       }
     },
