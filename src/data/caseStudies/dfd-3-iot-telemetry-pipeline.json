@@ -5,7 +5,7 @@
   "diagramType": "dfd",
   "difficulty": "Advanced",
   "domain": "Energy / IoT",
-  "statement": "Design a Level-1 DFD for an electric utility's smart-grid monitoring platform. Field smart meters continuously stream voltage measurements into an ingestion stage that archives raw readings for historical storage while forwarding cleaned measurements to an anomaly analysis stage. That analysis stage consults stored threshold rules, logs any detected grid incidents, and triggers a notification stage that dispatches urgent alerts to the on-call grid operator.",
+  "statement": "An electric utility operates thousands of field smart meters across regional substations that continuously stream live voltage measurements into a central monitoring platform. The platform's ingestion stage validates and cleans incoming streams, archiving every raw reading into long-term historical telemetry storage while forwarding cleaned measurements downstream for real-time evaluation.\n\nAn anomaly analysis stage consumes the cleaned voltage stream and compares each reading against maintained safety threshold rules on file. Whenever voltage drifts outside safe operating bounds, the analysis stage records a formal incident entry in the utility's incident repository.\n\nFor every detected grid incident, the analysis stage triggers an alerting workflow that formats an urgent notification and dispatches it to the on-call grid operator so field crews can respond before equipment fails.",
   "deliverables": [],
   "hints": [
     "Trace the data through three sequential processing stages: ingestion, anomaly analysis, and operator notification.",

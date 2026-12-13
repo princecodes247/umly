@@ -96,35 +96,46 @@ export function CaseStudyBriefPanel({
 }: CaseStudyBriefPanelProps) {
   const [hintsOpen, setHintsOpen] = useState(false)
 
-  const statementSegments = useMemo(() => {
-    const text = caseStudy.statement
+  const statementParagraphs = useMemo(() => {
+    const rawParagraphs = caseStudy.statement
+      .split(/\n\s*\n/)
+      .map((p) => p.trim())
+      .filter(Boolean)
+
     if (highlightedTerms.length === 0) {
-      return [{ text, kind: null as string | null }]
+      return rawParagraphs.map((text) => [
+        { text, kind: null as string | null },
+      ])
     }
+
     const sorted = [...highlightedTerms]
       .map((t) => ({ text: t.text.trim(), kind: t.kind }))
       .filter((t) => t.text.length >= 2)
       .sort((a, b) => b.text.length - a.text.length)
 
     if (sorted.length === 0) {
-      return [{ text, kind: null as string | null }]
+      return rawParagraphs.map((text) => [
+        { text, kind: null as string | null },
+      ])
     }
 
     const escaped = sorted.map((t) =>
       t.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     )
     const regex = new RegExp(`(${escaped.join('|')})`, 'gi')
-    const parts = text.split(regex)
     const termKindMap = new Map(
       sorted.map((t) => [t.text.toLowerCase(), t.kind])
     )
 
-    return parts
-      .filter((p) => p.length > 0)
-      .map((part) => ({
-        text: part,
-        kind: termKindMap.get(part.toLowerCase()) ?? null,
-      }))
+    return rawParagraphs.map((para) =>
+      para
+        .split(regex)
+        .filter((p) => p.length > 0)
+        .map((part) => ({
+          text: part,
+          kind: termKindMap.get(part.toLowerCase()) ?? null,
+        }))
+    )
   }, [caseStudy.statement, highlightedTerms])
 
   const handleStatementMouseUp = (e: React.MouseEvent<HTMLParagraphElement>) => {
@@ -277,26 +288,40 @@ export function CaseStudyBriefPanel({
             </span>
           </div>
 
-          <p
-            onMouseUp={handleStatementMouseUp}
-            className="text-[13px] leading-relaxed text-[var(--text-primary)] select-text cursor-text"
-          >
-            {statementSegments.map((seg, idx) => {
-              if (!seg.kind) return <span key={idx}>{seg.text}</span>
-              const style =
-                KIND_HIGHLIGHT_STYLES[seg.kind] || DEFAULT_HIGHLIGHT_STYLE
-              return (
-                <mark
-                  key={idx}
-                  onClick={() => onRemoveHighlightedTerm(seg.text)}
-                  title="Click to remove highlight"
-                  className={`${style.mark} text-[var(--text-primary)] underline underline-offset-2 rounded px-0.5 cursor-pointer`}
-                >
-                  {seg.text}
-                </mark>
-              )
-            })}
-          </p>
+          <div className="space-y-2.5">
+            {statementParagraphs.map((segments, pIdx) => (
+              <p
+                key={pIdx}
+                onMouseUp={handleStatementMouseUp}
+                className="text-[13px] leading-relaxed text-[var(--text-primary)] select-text cursor-text"
+              >
+                {segments.map((seg, idx) => {
+                  if (!seg.kind) return <span key={idx}>{seg.text}</span>
+                  const style =
+                    KIND_HIGHLIGHT_STYLES[seg.kind] || DEFAULT_HIGHLIGHT_STYLE
+                  return (
+                    <mark
+                      key={idx}
+                      onClick={() => onRemoveHighlightedTerm(seg.text)}
+                      title="Click to remove highlight"
+                      className={`${style.mark} text-[var(--text-primary)] underline underline-offset-2 rounded px-0.5 cursor-pointer`}
+                    >
+                      {seg.text}
+                    </mark>
+                  )
+                })}
+              </p>
+            ))}
+          </div>
+
+          {caseStudy.scopeNote && (
+            <div className="pt-2 border-t border-[var(--border-subtle)] text-[11.5px] leading-relaxed text-[var(--text-secondary)]">
+              <span className="font-semibold text-[var(--text-primary)]">
+                Modeling focus:{' '}
+              </span>
+              {caseStudy.scopeNote}
+            </div>
+          )}
 
           {/* Draggable Tagged Chips */}
           {highlightedTerms.length > 0 && (

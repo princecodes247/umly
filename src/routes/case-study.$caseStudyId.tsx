@@ -4,6 +4,7 @@ import type { Edge, Node } from '@xyflow/react'
 import confetti from 'canvas-confetti'
 import {
   ArrowLeft,
+  Check,
   ChevronLeft,
   ChevronRight,
   Columns2,
@@ -21,6 +22,11 @@ import { ReferenceSolutionSplit } from '../components/case-studies/ReferenceSolu
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { evaluateCaseStudy } from '../lib/caseStudyEvaluator'
 import {
+  getCaseStudyDiagrams,
+  getCaseStudyStorageKey,
+  resolveCaseStudyForDiagram,
+} from '../lib/caseStudyHelpers'
+import {
   clearCaseStudyDraft,
   getAllCaseStudyProgress,
   getCaseStudyDraft,
@@ -28,10 +34,23 @@ import {
   saveCaseStudyProgress,
   type HighlightedTerm,
 } from '../lib/caseStudyStorage'
+import { DIAGRAM_TYPE_META } from '../lib/diagramMeta'
 import type { CaseStudy, CaseStudyEvaluation } from '../types/caseStudy'
 import type { PuzzleDiagramType } from '../types/game'
 
+const VALID_DIAGRAM_TYPES: PuzzleDiagramType[] = ['use_case', 'er', 'class', 'dfd']
+
 export const Route = createFileRoute('/case-study/$caseStudyId')({
+  validateSearch: (search: Record<string, unknown>): { diagram?: PuzzleDiagramType } => {
+    const raw = search?.diagram
+    if (
+      typeof raw === 'string' &&
+      VALID_DIAGRAM_TYPES.includes(raw as PuzzleDiagramType)
+    ) {
+      return { diagram: raw as PuzzleDiagramType }
+    }
+    return {}
+  },
   component: CaseStudyWorkspacePage,
 })
 
@@ -103,17 +122,19 @@ function getEmptyHintText(diagramType: PuzzleDiagramType): string {
 
 function CaseStudyWorkspacePage() {
   const { caseStudyId } = Route.useParams()
+  const { diagram: requestedDiagram } = Route.useSearch()
+  const navigate = useNavigate()
   const isCustom = caseStudyId === 'custom'
 
-  const caseStudy = useMemo(() => {
+  const baseCaseStudy = useMemo(() => {
     if (isCustom) return loadCustomCaseStudy()
     return CASE_STUDIES.find((c) => c.id === caseStudyId) || null
   }, [caseStudyId, isCustom])
 
   const currentIndex = useMemo(() => {
-    if (isCustom || !caseStudy) return -1
-    return CASE_STUDIES.findIndex((c) => c.id === caseStudy.id)
-  }, [caseStudy, isCustom])
+    if (isCustom || !baseCaseStudy) return -1
+    return CASE_STUDIES.findIndex((c) => c.id === baseCaseStudy.id)
+  }, [baseCaseStudy, isCustom])
 
   const prevCaseStudy = currentIndex > 0 ? CASE_STUDIES[currentIndex - 1] : null
   const nextCaseStudy =
@@ -121,7 +142,12 @@ function CaseStudyWorkspacePage() {
       ? CASE_STUDIES[currentIndex + 1]
       : null
 
-  if (!caseStudy) {
+  const resolvedCaseStudy = useMemo(() => {
+    if (!baseCaseStudy) return null
+    return resolveCaseStudyForDiagram(baseCaseStudy, requestedDiagram)
+  }, [baseCaseStudy, requestedDiagram])
+
+  if (!baseCaseStudy || !resolvedCaseStudy) {
     return (
       <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center gap-3">
         <h1 className="text-lg font-bold">Case Study Not Found</h1>
@@ -135,10 +161,27 @@ function CaseStudyWorkspacePage() {
     )
   }
 
+  const storageKey = getCaseStudyStorageKey(
+    baseCaseStudy,
+    resolvedCaseStudy.diagramType
+  )
+  const availableDiagrams = getCaseStudyDiagrams(baseCaseStudy)
+
   return (
     <CaseStudyWorkspace
-      key={caseStudy.id}
-      caseStudy={caseStudy}
+      key={storageKey}
+      baseCaseStudy={baseCaseStudy}
+      caseStudy={resolvedCaseStudy}
+      storageKey={storageKey}
+      availableDiagrams={availableDiagrams.map((d) => d.diagramType)}
+      onSelectDiagram={(diagramType) => {
+        navigate({
+          to: '/case-study/$caseStudyId',
+          params: { caseStudyId: baseCaseStudy.id },
+          search: { diagram: diagramType },
+          replace: true,
+        })
+      }}
       isCustom={isCustom}
       currentIndex={currentIndex}
       prevCaseStudy={prevCaseStudy}
@@ -148,7 +191,11 @@ function CaseStudyWorkspacePage() {
 }
 
 interface CaseStudyWorkspaceProps {
+  baseCaseStudy: CaseStudy
   caseStudy: CaseStudy
+  storageKey: string
+  availableDiagrams: PuzzleDiagramType[]
+  onSelectDiagram: (diagramType: PuzzleDiagramType) => void
   isCustom: boolean
   currentIndex: number
   prevCaseStudy: CaseStudy | null
@@ -156,7 +203,11 @@ interface CaseStudyWorkspaceProps {
 }
 
 function CaseStudyWorkspace({
+  baseCaseStudy,
   caseStudy,
+  storageKey,
+  availableDiagrams,
+  onSelectDiagram,
   isCustom,
   currentIndex,
   prevCaseStudy,
@@ -179,6 +230,9 @@ function CaseStudyWorkspace({
   const [attempts, setAttempts] = useState(0)
   const [hasPassed, setHasPassed] = useState(false)
   const [revealedReference, setRevealedReference] = useState(false)
+  const [completedDiagramTypes, setCompletedDiagramTypes] = useState<
+    Set<PuzzleDiagramType>
+  >(() => new Set())
   const [evaluation, setEvaluation] = useState<CaseStudyEvaluation | null>(null)
   const [checkedDeliverables, setCheckedDeliverables] = useState<number[]>([])
   const [highlightedTerms, setHighlightedTerms] = useState<HighlightedTerm[]>([])
@@ -188,14 +242,27 @@ function CaseStudyWorkspace({
   const latestEdgesRef = useRef<Edge[]>([])
   const hasHydratedDraftRef = useRef(false)
 
-  // Hydrate saved draft from localStorage once this case study mounts
+  // Hydrate saved draft from localStorage once this case study + diagram mounts
   useEffect(() => {
-    const draft = getCaseStudyDraft(caseStudy.id)
-    const savedProgress = !isCustom ? getAllCaseStudyProgress()[caseStudy.id] : undefined
+    const draft = getCaseStudyDraft(storageKey)
+    const allProgress = !isCustom ? getAllCaseStudyProgress() : {}
+    const savedProgress = allProgress[storageKey]
     const alreadyPassed = Boolean(draft?.hasPassed || savedProgress?.completed)
     if (alreadyPassed) {
       setHasPassed(true)
     }
+
+    if (availableDiagrams.length > 1) {
+      const done = new Set<PuzzleDiagramType>()
+      for (const dt of availableDiagrams) {
+        const key = getCaseStudyStorageKey(baseCaseStudy, dt)
+        if (allProgress[key]?.completed) {
+          done.add(dt)
+        }
+      }
+      setCompletedDiagramTypes(done)
+    }
+
     if (draft) {
       const nodes =
         draft.nodes.length > 0 ? draft.nodes : getInitialNodesForCaseStudy(caseStudy)
@@ -213,7 +280,7 @@ function CaseStudyWorkspace({
       setResetKey((k) => k + 1)
     }
     hasHydratedDraftRef.current = true
-  }, [caseStudy, isCustom])
+  }, [availableDiagrams, baseCaseStudy, caseStudy, isCustom, storageKey])
 
   const persistExtraDraftState = useCallback(
     (patch: {
@@ -225,13 +292,13 @@ function CaseStudyWorkspace({
       hasPassed?: boolean
       revealedReference?: boolean
     }) => {
-      saveCaseStudyDraft(caseStudy.id, {
+      saveCaseStudyDraft(storageKey, {
         nodes: latestNodesRef.current,
         edges: latestEdgesRef.current,
         ...patch,
       })
     },
-    [caseStudy.id]
+    [storageKey]
   )
 
   const handleDiagramChange = useCallback(
@@ -240,9 +307,9 @@ function CaseStudyWorkspace({
       latestEdgesRef.current = edges
       setUserNodeCount(nodes.filter((n) => n.type !== 'boundary').length)
       if (!hasHydratedDraftRef.current) return
-      saveCaseStudyDraft(caseStudy.id, { nodes, edges })
+      saveCaseStudyDraft(storageKey, { nodes, edges })
     },
-    [caseStudy.id]
+    [storageKey]
   )
 
   const handleSubmitModel = useCallback(() => {
@@ -263,6 +330,11 @@ function CaseStudyWorkspace({
     setAttempts(nextAttempts)
     if (passedNow) {
       setHasPassed(true)
+      setCompletedDiagramTypes((prev) => {
+        const next = new Set(prev)
+        next.add(caseStudy.diagramType)
+        return next
+      })
     }
     setShowBrief(true)
     persistExtraDraftState({
@@ -271,7 +343,7 @@ function CaseStudyWorkspace({
       hasPassed: nextHasPassed,
     })
     if (!isCustom) {
-      saveCaseStudyProgress(caseStudy.id, result.score, result.stars, {
+      saveCaseStudyProgress(storageKey, result.score, result.stars, {
         assisted: isAssisted,
       })
       if (passedNow) {
@@ -286,6 +358,7 @@ function CaseStudyWorkspace({
     isCustom,
     persistExtraDraftState,
     revealedReference,
+    storageKey,
   ])
 
   const handleRetry = useCallback(() => {
@@ -310,7 +383,7 @@ function CaseStudyWorkspace({
 
   const handleResetCanvas = useCallback(() => {
     if (!caseStudy) return
-    clearCaseStudyDraft(caseStudy.id)
+    clearCaseStudyDraft(storageKey)
     const initialNodes = getInitialNodesForCaseStudy(caseStudy)
     latestNodesRef.current = initialNodes
     latestEdgesRef.current = []
@@ -326,7 +399,7 @@ function CaseStudyWorkspace({
     setShowReference(false)
     setShowBrief(true)
     setResetKey((k) => k + 1)
-  }, [caseStudy])
+  }, [caseStudy, storageKey])
 
   const handleLoadReferenceIntoCanvas = useCallback(() => {
     if (!caseStudy) return
@@ -351,7 +424,7 @@ function CaseStudyWorkspace({
     if (!hasPassed) {
       setRevealedReference(true)
     }
-    saveCaseStudyDraft(caseStudy.id, {
+    saveCaseStudyDraft(storageKey, {
       nodes: refNodes,
       edges: refEdges,
       revealedReference: markRevealed,
@@ -359,7 +432,7 @@ function CaseStudyWorkspace({
     setSeedNodes(refNodes)
     setSeedEdges(refEdges)
     setResetKey((k) => k + 1)
-  }, [caseStudy, hasPassed, revealedReference])
+  }, [caseStudy, hasPassed, revealedReference, storageKey])
 
   const handleToggleDeliverable = useCallback(
     (index: number) => {
@@ -517,6 +590,48 @@ function CaseStudyWorkspace({
         )}
       </div>
 
+      {/* Multi-diagram perspective switcher */}
+      {availableDiagrams.length > 1 && (
+        <div
+          role="tablist"
+          aria-label="Case study diagram perspectives"
+          className="hidden md:inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-subtle)] shrink-0"
+        >
+          {availableDiagrams.map((dt) => {
+            const isActive = dt === caseStudy.diagramType
+            const isDone = completedDiagramTypes.has(dt)
+            const shortLabel =
+              dt === 'use_case'
+                ? 'Use Case'
+                : dt === 'er'
+                  ? 'ER'
+                  : dt === 'class'
+                    ? 'Class'
+                    : 'DFD'
+            return (
+              <button
+                key={dt}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => onSelectDiagram(dt)}
+                title={`Model ${DIAGRAM_TYPE_META[dt].label}`}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-[11px] font-semibold transition-all cursor-pointer ${
+                  isActive
+                    ? 'bg-[var(--bg-primary)] text-[var(--text-primary)] shadow-xs border border-[var(--border-subtle)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+                }`}
+              >
+                <span>{shortLabel}</span>
+                {isDone && (
+                  <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                )}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
         {showReference && !isCustom ? (
           <button
@@ -563,6 +678,41 @@ function CaseStudyWorkspace({
   return (
     <main className="flex-1 w-full h-full min-h-0 flex flex-col overflow-hidden bg-[var(--bg-primary)]">
       {workspaceHeader}
+
+      {/* Mobile multi-diagram switcher */}
+      {availableDiagrams.length > 1 && (
+        <div className="md:hidden px-3 py-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)]/50 flex items-center gap-1 overflow-x-auto shrink-0">
+          {availableDiagrams.map((dt) => {
+            const isActive = dt === caseStudy.diagramType
+            const isDone = completedDiagramTypes.has(dt)
+            const shortLabel =
+              dt === 'use_case'
+                ? 'Use Case'
+                : dt === 'er'
+                  ? 'ER'
+                  : dt === 'class'
+                    ? 'Class'
+                    : 'DFD'
+            return (
+              <button
+                key={dt}
+                type="button"
+                onClick={() => onSelectDiagram(dt)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
+                  isActive
+                    ? 'bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-default)] shadow-2xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <span>{shortLabel}</span>
+                {isDone && (
+                  <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                )}
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
         {showBrief && (
@@ -621,7 +771,7 @@ function CaseStudyWorkspace({
                 initialEdges: seedEdges,
                 diagramType: caseStudy.diagramType,
                 title: caseStudy.title,
-                resetKey: `${caseStudy.id}-${resetKey}`,
+                resetKey: `${storageKey}-${resetKey}`,
                 onDiagramChange: handleDiagramChange,
                 customHeader: <></>,
                 hideInspector: showReference,

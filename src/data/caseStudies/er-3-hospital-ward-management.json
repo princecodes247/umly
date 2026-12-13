@@ -5,7 +5,7 @@
   "diagramType": "er",
   "difficulty": "Advanced",
   "domain": "Healthcare",
-  "statement": "Design the clinical database for a regional hospital. The facility is organized into wards, each containing multiple beds; an admitted patient occupies at most one bed at a time. Over time, a patient may have many clinical visits, each attended by a doctor who sees many patients across different visits. During any visit, the attending doctor can request multiple diagnostic lab orders, with each order referencing a standardized test from the hospital's lab catalog.",
+  "statement": "A regional hospital organizes its inpatient wings into distinct wards, each identified by name and housing multiple physical beds. Every bed belongs to a single ward and carries a bed number so nursing staff can track occupancy across the floor.\n\nAdmitted patients are registered with their personal details and may be assigned to at most one bed at a time while staying in the hospital, though beds can remain vacant between stays.\n\nOver the course of their care, a patient may have many separate clinical visits or consultations. Each visit is attended by a doctor whose specialty is recorded in the staff directory, and a doctor sees many patients across different visits.\n\nDuring a clinical visit, the attending doctor can request one or more diagnostic lab orders for the patient. Each lab order references a standardized test code from the hospital's central lab test catalog so results can be tracked consistently across visits.",
   "deliverables": [],
   "hints": [
     "Separate the physical bed hierarchy (wards -> beds -> admitted patient) from recurring clinical visits.",

@@ -5,7 +5,7 @@
   "diagramType": "use_case",
   "difficulty": "Advanced",
   "domain": "Healthcare",
-  "statement": "A telehealth clinic is launching an online portal used by both patients and doctors. Everyone who uses the portal must sign in before accessing any features. Patients can schedule consultations; the clinic requires every booking to check coverage with an external insurer before confirming the slot. Once scheduled, patients and doctors meet together in live video sessions. If medication is needed during a session, the doctor can send an electronic prescription straight to an external pharmacy network.",
+  "statement": "Both patients and licensed doctors access a regional clinic's online telehealth portal. Regardless of role, every account holder must sign in with their credentials before using any scheduling or clinical features.\n\nPatients use the portal to request and schedule upcoming consultations with available clinicians. Before any appointment slot can be confirmed, the system must automatically verify the patient's active coverage with an external insurance provider.\n\nOnce a consultation is booked, both the patient and their assigned doctor join a live video visit together through the portal to review symptoms, discuss history, and agree on a care plan.\n\nWhen treatment calls for medication during a video visit, the doctor can optionally issue an electronic prescription. Whenever a prescription is issued, the portal transmits the order directly to an external pharmacy network for fulfillment.",
   "deliverables": [],
   "hints": [
     "Both patients and doctors share authentication — think about how UML avoids duplicating shared actor capabilities.",

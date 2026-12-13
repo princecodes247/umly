@@ -5,7 +5,7 @@
   "diagramType": "class",
   "difficulty": "Advanced",
   "domain": "Platform Architecture",
-  "statement": "Architect an extensible notification backend. A central dispatcher sends outgoing messages, each tagged with a fixed set of delivery channel kinds (such as email or push). Delivery mechanisms must be pluggable so email and push senders can be added or swapped behind a shared delivery contract. Each dispatcher manages its own private retry policy configuration that lives and dies with it, and records delivery outcomes through a swappable logging contract.",
+  "statement": "A backend platform needs a unified notification service to deliver outgoing messages to users. Each message carries its body content and is tagged with a fixed category indicating which delivery medium it targets (such as email or mobile push).\n\nProduct teams plan to add SMS, Slack, and webhook delivery in the future without modifying the core dispatching logic. To keep delivery mechanisms swappable, email and push senders must conform to a shared delivery contract that the central dispatcher calls uniformly.\n\nNetwork outages and upstream rate limits occur frequently, so every dispatcher maintains its own dedicated retry policy configuration (such as maximum retry attempts) that is bound strictly to that dispatcher's lifecycle.\n\nWhenever the dispatcher attempts or retries delivery, it records operational outcomes through a swappable logging contract so different environments can plug in console, file, or cloud telemetry backends without changing dispatcher code.",
   "deliverables": [],
   "hints": [
     "Identify which elements should be interfaces (swappable contracts), which should be a fixed enum, and which object has a strict lifecycle owned by the dispatcher.",

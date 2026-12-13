@@ -14,6 +14,7 @@ import { getStoredProgress } from '../lib/storage'
 import { UmlCheatsheetModal } from './game/UmlCheatsheetModal'
 import { LEVEL_SUMMARIES } from '../data/levels'
 import { CASE_STUDIES } from '../data/caseStudies'
+import type { PuzzleDiagramType } from '../types/game'
 
 export default function Header() {
   const [totalStars, setTotalStars] = useState(0)
@@ -35,6 +36,15 @@ export default function Header() {
   const currentCaseStudy = currentCaseStudyId
     ? CASE_STUDIES.find((c) => c.id === currentCaseStudyId)
     : null
+  const searchDiagram = (routerState.location.search as { diagram?: unknown })
+    ?.diagram
+  const activeCaseStudyDiagram: PuzzleDiagramType | undefined =
+    searchDiagram === 'use_case' ||
+    searchDiagram === 'er' ||
+    searchDiagram === 'class' ||
+    searchDiagram === 'dfd'
+      ? searchDiagram
+      : currentCaseStudy?.diagramType
 
   useEffect(() => {
     const updateStars = () => {
@@ -145,7 +155,7 @@ export default function Header() {
         isOpen={showCheatsheet}
         onClose={() => setShowCheatsheet(false)}
         defaultDiagramType={
-          currentLevel?.diagramType ?? currentCaseStudy?.diagramType
+          currentLevel?.diagramType ?? activeCaseStudyDiagram
         }
       />
     </>
