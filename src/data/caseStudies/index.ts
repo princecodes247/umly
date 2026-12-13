@@ -13,6 +13,7 @@ import dfd1 from './dfd-1-student-grading-portal.json'
 import dfd2 from './dfd-2-clinic-billing-flow.json'
 import dfd3 from './dfd-3-iot-telemetry-pipeline.json'
 import multi1 from './multi-1-restaurant-management.json'
+import multi2 from './multi-2-hotel-operations.json'
 
 export const CASE_STUDIES: CaseStudy[] = [
   uc1,
@@ -28,5 +29,6 @@ export const CASE_STUDIES: CaseStudy[] = [
   dfd2,
   dfd3,
   multi1,
+  multi2,
 ] as CaseStudy[]
 
