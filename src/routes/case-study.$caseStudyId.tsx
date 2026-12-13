@@ -101,7 +101,6 @@ function getEmptyHintText(diagramType: PuzzleDiagramType): string {
 
 function CaseStudyWorkspacePage() {
   const { caseStudyId } = Route.useParams()
-  const navigate = useNavigate()
   const isCustom = caseStudyId === 'custom'
 
   const caseStudy = useMemo(() => {
@@ -120,7 +119,55 @@ function CaseStudyWorkspacePage() {
       ? CASE_STUDIES[currentIndex + 1]
       : null
 
-  const [seedNodes, setSeedNodes] = useState<Node[]>([])
+  if (!caseStudy) {
+    return (
+      <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center gap-3">
+        <h1 className="text-lg font-bold">Case Study Not Found</h1>
+        <Link
+          to="/case-studies"
+          className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+        >
+          Back to Case Studies
+        </Link>
+      </main>
+    )
+  }
+
+  return (
+    <CaseStudyWorkspace
+      key={caseStudy.id}
+      caseStudy={caseStudy}
+      isCustom={isCustom}
+      currentIndex={currentIndex}
+      prevCaseStudy={prevCaseStudy}
+      nextCaseStudy={nextCaseStudy}
+    />
+  )
+}
+
+interface CaseStudyWorkspaceProps {
+  caseStudy: CaseStudy
+  isCustom: boolean
+  currentIndex: number
+  prevCaseStudy: CaseStudy | null
+  nextCaseStudy: CaseStudy | null
+}
+
+function CaseStudyWorkspace({
+  caseStudy,
+  isCustom,
+  currentIndex,
+  prevCaseStudy,
+  nextCaseStudy,
+}: CaseStudyWorkspaceProps) {
+  const navigate = useNavigate()
+
+  const initialDefaultNodes = useMemo(
+    () => getInitialNodesForCaseStudy(caseStudy),
+    [caseStudy]
+  )
+
+  const [seedNodes, setSeedNodes] = useState<Node[]>(initialDefaultNodes)
   const [seedEdges, setSeedEdges] = useState<Edge[]>([])
   const [userNodeCount, setUserNodeCount] = useState(0)
   const [resetKey, setResetKey] = useState(0)
@@ -132,31 +179,29 @@ function CaseStudyWorkspacePage() {
   const [highlightedTerms, setHighlightedTerms] = useState<HighlightedTerm[]>([])
   const [hintsUsed, setHintsUsed] = useState(0)
 
-  const latestNodesRef = useRef<Node[]>([])
+  const latestNodesRef = useRef<Node[]>(initialDefaultNodes)
   const latestEdgesRef = useRef<Edge[]>([])
+  const hasHydratedDraftRef = useRef(false)
 
-  // Load saved draft (or pre-placed boundary) when switching cases
+  // Hydrate saved draft from localStorage once this case study mounts
   useEffect(() => {
-    if (!caseStudy) return
     const draft = getCaseStudyDraft(caseStudy.id)
-    const nodes =
-      draft && draft.nodes.length > 0
-        ? draft.nodes
-        : getInitialNodesForCaseStudy(caseStudy)
-    const edges = draft?.edges || []
-    latestNodesRef.current = nodes
-    latestEdgesRef.current = edges
-    setSeedNodes(nodes)
-    setSeedEdges(edges)
-    setUserNodeCount(nodes.filter((n) => n.type !== 'boundary').length)
-    setCheckedDeliverables(draft?.checkedDeliverables || [])
-    setHighlightedTerms(draft?.highlightedTerms || [])
-    setHintsUsed(draft?.hintsUsed || 0)
-    setHasSubmitted(Boolean(draft?.hasSubmitted))
-    setEvaluation(null)
-    setShowReference(false)
-    setShowBrief(true)
-    setResetKey((k) => k + 1)
+    if (draft) {
+      const nodes =
+        draft.nodes.length > 0 ? draft.nodes : getInitialNodesForCaseStudy(caseStudy)
+      const edges = draft.edges || []
+      latestNodesRef.current = nodes
+      latestEdgesRef.current = edges
+      setSeedNodes(nodes)
+      setSeedEdges(edges)
+      setUserNodeCount(nodes.filter((n) => n.type !== 'boundary').length)
+      setCheckedDeliverables(draft.checkedDeliverables || [])
+      setHighlightedTerms(draft.highlightedTerms || [])
+      setHintsUsed(draft.hintsUsed || 0)
+      setHasSubmitted(Boolean(draft.hasSubmitted))
+      setResetKey((k) => k + 1)
+    }
+    hasHydratedDraftRef.current = true
   }, [caseStudy])
 
   const persistExtraDraftState = useCallback(
@@ -166,14 +211,13 @@ function CaseStudyWorkspacePage() {
       hintsUsed?: number
       hasSubmitted?: boolean
     }) => {
-      if (!caseStudy) return
       saveCaseStudyDraft(caseStudy.id, {
         nodes: latestNodesRef.current,
         edges: latestEdgesRef.current,
         ...patch,
       })
     },
-    [caseStudy]
+    [caseStudy.id]
   )
 
   const handleDiagramChange = useCallback(
@@ -181,11 +225,10 @@ function CaseStudyWorkspacePage() {
       latestNodesRef.current = nodes
       latestEdgesRef.current = edges
       setUserNodeCount(nodes.filter((n) => n.type !== 'boundary').length)
-      if (caseStudy) {
-        saveCaseStudyDraft(caseStudy.id, { nodes, edges })
-      }
+      if (!hasHydratedDraftRef.current) return
+      saveCaseStudyDraft(caseStudy.id, { nodes, edges })
     },
-    [caseStudy]
+    [caseStudy.id]
   )
 
   const handleSubmitModel = useCallback(() => {
@@ -333,20 +376,6 @@ function CaseStudyWorkspacePage() {
       return next
     })
   }, [persistExtraDraftState])
-
-  if (!caseStudy) {
-    return (
-      <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center gap-3">
-        <h1 className="text-lg font-bold">Case Study Not Found</h1>
-        <Link
-          to="/case-studies"
-          className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-        >
-          Back to Case Studies
-        </Link>
-      </main>
-    )
-  }
 
   const handleExitReference = useCallback(() => {
     setShowReference(false)
@@ -542,7 +571,7 @@ function CaseStudyWorkspacePage() {
                 initialEdges: seedEdges,
                 diagramType: caseStudy.diagramType,
                 title: caseStudy.title,
-                resetKey,
+                resetKey: `${caseStudy.id}-${resetKey}`,
                 onDiagramChange: handleDiagramChange,
                 customHeader: <></>,
                 hideInspector: showReference,

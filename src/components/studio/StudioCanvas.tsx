@@ -468,11 +468,14 @@ function StudioCanvasInner({ diagramId, puzzle }: StudioCanvasProps) {
     }
   }, [activeDraftId, isPuzzleMode, puzzle?.resetKey, setNodes, setEdges, reactFlowInstance])
 
+  const onDiagramChangeRef = useRef(puzzle?.onDiagramChange)
+  onDiagramChangeRef.current = puzzle?.onDiagramChange
+
   // Notify puzzle host when nodes/edges change
   useEffect(() => {
     if (!isPuzzleMode) return
-    puzzle?.onDiagramChange?.(nodes, edges)
-  }, [isPuzzleMode, nodes, edges, puzzle?.onDiagramChange])
+    onDiagramChangeRef.current?.(nodes, edges)
+  }, [isPuzzleMode, nodes, edges])
 
   // Auto-save to diagram draft storage + periodic version history snapshots
   const lastSnapshotTimeRef = useRef<number>(Date.now())
