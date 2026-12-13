@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  Columns2,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react'
@@ -347,89 +348,124 @@ function CaseStudyWorkspacePage() {
     )
   }
 
-  const customHeader = (
-    <div className="h-12 px-3 sm:px-4 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)] flex items-center justify-between gap-2 shrink-0">
+  const handleExitReference = useCallback(() => {
+    setShowReference(false)
+    setShowBrief(true)
+  }, [])
+
+  const workspaceHeader = (
+    <div className="h-12 px-3 sm:px-4 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)] flex items-center justify-between gap-2 shrink-0 select-none">
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-        <Link
-          to="/case-studies"
-          className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors shrink-0"
-          title="Back to Case Studies"
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </Link>
-        <button
-          type="button"
-          onClick={() => setShowBrief((v) => !v)}
-          className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors shrink-0"
-          title={showBrief ? 'Hide brief panel' : 'Show brief panel'}
-        >
-          {showBrief ? (
-            <PanelLeftClose className="w-4 h-4" />
-          ) : (
-            <PanelLeftOpen className="w-4 h-4" />
-          )}
-        </button>
+        {showReference && !isCustom ? (
+          <button
+            type="button"
+            onClick={handleExitReference}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors shrink-0 cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Brief</span>
+          </button>
+        ) : (
+          <>
+            <Link
+              to="/case-studies"
+              className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors shrink-0"
+              title="Back to Case Studies"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setShowBrief((v) => !v)}
+              className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors shrink-0 cursor-pointer"
+              title={showBrief ? 'Hide brief panel' : 'Show brief panel'}
+            >
+              {showBrief ? (
+                <PanelLeftClose className="w-4 h-4" />
+              ) : (
+                <PanelLeftOpen className="w-4 h-4" />
+              )}
+            </button>
+          </>
+        )}
 
         <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate">
           {caseStudy.title}
         </span>
 
-        {!isCustom && currentIndex !== -1 && (
-          <div className="hidden sm:flex items-center gap-0.5 ml-1 pl-2 border-l border-[var(--border-subtle)] shrink-0">
-            <button
-              type="button"
-              disabled={!prevCaseStudy}
-              onClick={() =>
-                prevCaseStudy &&
-                navigate({
-                  to: '/case-study/$caseStudyId',
-                  params: { caseStudyId: prevCaseStudy.id },
-                })
-              }
-              className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] disabled:opacity-30 disabled:pointer-events-none"
-              title="Previous case study"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </button>
-            <span className="text-[11px] font-medium text-[var(--text-tertiary)] px-1 whitespace-nowrap">
-              Case {currentIndex + 1} of {CASE_STUDIES.length}
-            </span>
-            <button
-              type="button"
-              disabled={!nextCaseStudy}
-              onClick={() =>
-                nextCaseStudy &&
-                navigate({
-                  to: '/case-study/$caseStudyId',
-                  params: { caseStudyId: nextCaseStudy.id },
-                })
-              }
-              className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] disabled:opacity-30 disabled:pointer-events-none"
-              title="Next case study"
-            >
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
+        {showReference && !isCustom ? (
+          <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--notion-blue-bg)] text-[var(--notion-blue-text)] text-[11px] font-medium shrink-0">
+            <Columns2 className="w-3 h-3" />
+            Comparing Reference
+          </span>
+        ) : (
+          !isCustom &&
+          currentIndex !== -1 && (
+            <div className="hidden sm:flex items-center gap-0.5 ml-1 pl-2 border-l border-[var(--border-subtle)] shrink-0">
+              <button
+                type="button"
+                disabled={!prevCaseStudy}
+                onClick={() =>
+                  prevCaseStudy &&
+                  navigate({
+                    to: '/case-study/$caseStudyId',
+                    params: { caseStudyId: prevCaseStudy.id },
+                  })
+                }
+                className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                title="Previous case study"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <span className="text-[11px] font-medium text-[var(--text-tertiary)] px-1 whitespace-nowrap">
+                Case {currentIndex + 1} of {CASE_STUDIES.length}
+              </span>
+              <button
+                type="button"
+                disabled={!nextCaseStudy}
+                onClick={() =>
+                  nextCaseStudy &&
+                  navigate({
+                    to: '/case-study/$caseStudyId',
+                    params: { caseStudyId: nextCaseStudy.id },
+                  })
+                }
+                className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                title="Next case study"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )
         )}
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {showReference && !isCustom && (
+        {showReference && !isCustom ? (
           <button
             type="button"
-            onClick={() => {
-              setShowReference(false)
-              setShowBrief(true)
-            }}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors"
+            onClick={handleExitReference}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-900 text-white dark:bg-white dark:text-neutral-900 hover:opacity-90 transition-opacity cursor-pointer"
           >
-            Hide Reference
+            Exit Compare
           </button>
+        ) : (
+          !isCustom &&
+          hasSubmitted && (
+            <button
+              type="button"
+              onClick={handleToggleReference}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
+            >
+              <Columns2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Compare Reference</span>
+            </button>
+          )
         )}
         <button
           type="button"
           onClick={handleResetCanvas}
-          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors"
+          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
           title="Reset case study canvas"
         >
           Reset
@@ -448,68 +484,84 @@ function CaseStudyWorkspacePage() {
     ) : null
 
   return (
-    <main className="flex-1 w-full lg:h-[calc(100vh-3.5rem)] min-h-[calc(100vh-3.5rem)] flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden bg-[var(--bg-primary)]">
-      {showBrief && (
-        <div className="max-h-[46vh] lg:max-h-none lg:h-full overflow-hidden flex">
-          <CaseStudyBriefPanel
-            caseStudy={caseStudy}
-            isCustom={isCustom}
-            canSubmit={userNodeCount > 0}
-            checkedDeliverables={checkedDeliverables}
-            onToggleDeliverable={handleToggleDeliverable}
-            highlightedTerms={highlightedTerms}
-            onAddHighlightedTerm={handleAddHighlightedTerm}
-            onRemoveHighlightedTerm={handleRemoveHighlightedTerm}
-            onCycleHighlightedTermKind={handleCycleHighlightedTermKind}
-            hintsUsed={hintsUsed}
-            onRevealHint={handleRevealHint}
-            evaluation={evaluation}
-            hasSubmitted={hasSubmitted}
-            hasNextCase={Boolean(nextCaseStudy)}
-            showReference={showReference}
-            onSubmitModel={handleSubmitModel}
-            onRetry={handleRetry}
-            onNextCase={() => {
-              if (!nextCaseStudy) return
-              navigate({
-                to: '/case-study/$caseStudyId',
-                params: { caseStudyId: nextCaseStudy.id },
-              })
-            }}
-            onToggleReference={handleToggleReference}
-            onGiveUpRevealReference={handleGiveUpRevealReference}
-          />
+    <main className="flex-1 w-full h-full min-h-0 flex flex-col overflow-hidden bg-[var(--bg-primary)]">
+      {workspaceHeader}
+
+      <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+        {showBrief && (
+          <div className="max-h-[44vh] lg:max-h-none lg:h-full shrink-0 overflow-hidden flex">
+            <CaseStudyBriefPanel
+              caseStudy={caseStudy}
+              isCustom={isCustom}
+              canSubmit={userNodeCount > 0}
+              checkedDeliverables={checkedDeliverables}
+              onToggleDeliverable={handleToggleDeliverable}
+              highlightedTerms={highlightedTerms}
+              onAddHighlightedTerm={handleAddHighlightedTerm}
+              onRemoveHighlightedTerm={handleRemoveHighlightedTerm}
+              onCycleHighlightedTermKind={handleCycleHighlightedTermKind}
+              hintsUsed={hintsUsed}
+              onRevealHint={handleRevealHint}
+              evaluation={evaluation}
+              hasSubmitted={hasSubmitted}
+              hasNextCase={Boolean(nextCaseStudy)}
+              showReference={showReference}
+              onSubmitModel={handleSubmitModel}
+              onRetry={handleRetry}
+              onNextCase={() => {
+                if (!nextCaseStudy) return
+                navigate({
+                  to: '/case-study/$caseStudyId',
+                  params: { caseStudyId: nextCaseStudy.id },
+                })
+              }}
+              onToggleReference={handleToggleReference}
+              onGiveUpRevealReference={handleGiveUpRevealReference}
+            />
+          </div>
+        )}
+
+        <div className="flex-1 min-w-0 min-h-[380px] lg:min-h-0 lg:h-full flex flex-col overflow-hidden">
+          {showReference && !isCustom && (
+            <div className="h-10 px-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)]/50 flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                  Your Diagram
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-[var(--bg-tertiary)] text-[var(--text-secondary)] text-[10px] font-medium leading-none shrink-0">
+                  Editable
+                </span>
+              </div>
+            </div>
+          )}
+
+          <div className="flex-1 min-h-0 flex flex-col">
+            <StudioCanvas
+              puzzle={{
+                initialNodes: seedNodes,
+                initialEdges: seedEdges,
+                diagramType: caseStudy.diagramType,
+                title: caseStudy.title,
+                resetKey,
+                onDiagramChange: handleDiagramChange,
+                customHeader: <></>,
+                hideInspector: showReference,
+                collapseInspectorByDefault: true,
+                emptyStateHint,
+                highlightedNodeIds: evaluation?.offendingNodeIds,
+              }}
+            />
+          </div>
         </div>
-      )}
 
-      <div className="flex-1 min-w-0 min-h-[420px] lg:min-h-0 flex flex-col">
-        <StudioCanvas
-          puzzle={{
-            initialNodes: seedNodes,
-            initialEdges: seedEdges,
-            diagramType: caseStudy.diagramType,
-            title: caseStudy.title,
-            resetKey,
-            onDiagramChange: handleDiagramChange,
-            customHeader,
-            hideInspector: showReference,
-            collapseInspectorByDefault: true,
-            emptyStateHint,
-            highlightedNodeIds: evaluation?.offendingNodeIds,
-          }}
-        />
+        {showReference && !isCustom && (
+          <ReferenceSolutionSplit
+            caseStudy={caseStudy}
+            onClose={handleExitReference}
+            onLoadIntoCanvas={handleLoadReferenceIntoCanvas}
+          />
+        )}
       </div>
-
-      {showReference && !isCustom && (
-        <ReferenceSolutionSplit
-          caseStudy={caseStudy}
-          onClose={() => {
-            setShowReference(false)
-            setShowBrief(true)
-          }}
-          onLoadIntoCanvas={handleLoadReferenceIntoCanvas}
-        />
-      )}
     </main>
   )
 }
