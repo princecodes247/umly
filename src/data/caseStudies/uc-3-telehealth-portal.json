@@ -5,19 +5,19 @@
   "diagramType": "use_case",
   "difficulty": "Advanced",
   "domain": "Healthcare",
-  "statement": "A telehealth platform serves Patients and Doctors, both of whom are specialized User actors who must Log In. A Patient can Book Consultation (which always includes Verify Insurance via an external Insurance API). Both Patient and Doctor participate in Conduct Video Visit. During a visit, a Doctor may optionally Issue E-Prescription, which must be transmitted to an external Pharmacy Network.",
+  "statement": "Both patients and licensed doctors access a regional clinic's online telehealth portal. Regardless of role, every account holder must sign in with their credentials before using any scheduling or clinical features.\n\nPatients use the portal to request and schedule upcoming consultations with available clinicians. Before any appointment slot can be confirmed, the system must automatically verify the patient's active coverage with an external insurance provider.\n\nOnce a consultation is booked, both the patient and their assigned doctor join a live video visit together through the portal to review symptoms, discuss history, and agree on a care plan.\n\nWhen treatment calls for medication during a video visit, the doctor can optionally issue an electronic prescription. Whenever a prescription is issued, the portal transmits the order directly to an external pharmacy network for fulfillment.",
   "deliverables": [],
   "hints": [
-    "Use Generalization arrows from Patient -> User and Doctor -> User so both inherit Log In.",
-    "Book Consultation «include»s Verify Insurance (linked to Insurance API).",
-    "Issue E-Prescription «extend»s Conduct Video Visit and associates with Pharmacy Network."
+    "Both patients and doctors share authentication — think about how UML avoids duplicating shared actor capabilities.",
+    "Look closely at which external services participate in insurance verification versus issuing prescriptions, and which flow is mandatory vs. conditional.",
+    "Generalize Patient and Doctor to a base User actor linked to Log In; Book Consultation «include»s Verify Insurance (Insurance API), and Issue E-Prescription «extend»s Conduct Video Visit (Pharmacy Network)."
   ],
   "concepts": [
     {
       "id": "user",
       "label": "Base User actor",
       "acceptedNodeTypes": ["actor"],
-      "aliases": ["user", "portal user", "account holder"]
+      "aliases": ["user", "portal user", "base user", "account holder", "member", "account"]
     },
     {
       "id": "patient",
@@ -35,7 +35,7 @@
       "id": "insurance-api",
       "label": "Insurance API actor",
       "acceptedNodeTypes": ["actor"],
-      "aliases": ["insurance", "insurance api", "insurer", "payer"]
+      "aliases": ["insurance", "insurance api", "insurer", "external insurer", "payer", "insurance provider"]
     },
     {
       "id": "pharmacy",
@@ -53,25 +53,25 @@
       "id": "book",
       "label": "Book Consultation use case",
       "acceptedNodeTypes": ["useCase"],
-      "aliases": ["book consultation", "book appointment", "schedule visit", "book"]
+      "aliases": ["book consultation", "schedule consultation", "book appointment", "schedule visit", "schedule", "book"]
     },
     {
       "id": "verify-ins",
       "label": "Verify Insurance use case",
       "acceptedNodeTypes": ["useCase"],
-      "aliases": ["verify insurance", "check coverage", "insurance verification"]
+      "aliases": ["verify insurance", "check coverage", "check insurance", "insurance verification", "verify coverage"]
     },
     {
       "id": "video",
       "label": "Conduct Video Visit use case",
       "acceptedNodeTypes": ["useCase"],
-      "aliases": ["video visit", "conduct video visit", "telehealth visit", "consultation"]
+      "aliases": ["video visit", "video session", "live video", "conduct video visit", "telehealth visit", "video call", "consultation"]
     },
     {
       "id": "rx",
       "label": "Issue E-Prescription use case",
       "acceptedNodeTypes": ["useCase"],
-      "aliases": ["prescription", "e-prescription", "issue prescription", "prescribe"]
+      "aliases": ["prescription", "e-prescription", "electronic prescription", "send prescription", "issue prescription", "prescribe", "medication"]
     }
   ],
   "relationships": [

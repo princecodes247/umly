@@ -4,8 +4,10 @@ import type { Edge, Node } from '@xyflow/react'
 import confetti from 'canvas-confetti'
 import {
   ArrowLeft,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Columns2,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react'
@@ -17,18 +19,38 @@ import {
   getNextKindForDiagram,
 } from '../components/case-studies/CaseStudyBriefPanel'
 import { ReferenceSolutionSplit } from '../components/case-studies/ReferenceSolutionSplit'
+import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { evaluateCaseStudy } from '../lib/caseStudyEvaluator'
 import {
+  getCaseStudyDiagrams,
+  getCaseStudyStorageKey,
+  resolveCaseStudyForDiagram,
+} from '../lib/caseStudyHelpers'
+import {
   clearCaseStudyDraft,
+  getAllCaseStudyProgress,
   getCaseStudyDraft,
   saveCaseStudyDraft,
   saveCaseStudyProgress,
   type HighlightedTerm,
 } from '../lib/caseStudyStorage'
+import { DIAGRAM_TYPE_META } from '../lib/diagramMeta'
 import type { CaseStudy, CaseStudyEvaluation } from '../types/caseStudy'
 import type { PuzzleDiagramType } from '../types/game'
 
+const VALID_DIAGRAM_TYPES: PuzzleDiagramType[] = ['use_case', 'er', 'class', 'dfd']
+
 export const Route = createFileRoute('/case-study/$caseStudyId')({
+  validateSearch: (search: Record<string, unknown>): { diagram?: PuzzleDiagramType } => {
+    const raw = search?.diagram
+    if (
+      typeof raw === 'string' &&
+      VALID_DIAGRAM_TYPES.includes(raw as PuzzleDiagramType)
+    ) {
+      return { diagram: raw as PuzzleDiagramType }
+    }
+    return {}
+  },
   component: CaseStudyWorkspacePage,
 })
 
@@ -100,18 +122,19 @@ function getEmptyHintText(diagramType: PuzzleDiagramType): string {
 
 function CaseStudyWorkspacePage() {
   const { caseStudyId } = Route.useParams()
+  const { diagram: requestedDiagram } = Route.useSearch()
   const navigate = useNavigate()
   const isCustom = caseStudyId === 'custom'
 
-  const caseStudy = useMemo(() => {
+  const baseCaseStudy = useMemo(() => {
     if (isCustom) return loadCustomCaseStudy()
     return CASE_STUDIES.find((c) => c.id === caseStudyId) || null
   }, [caseStudyId, isCustom])
 
   const currentIndex = useMemo(() => {
-    if (isCustom || !caseStudy) return -1
-    return CASE_STUDIES.findIndex((c) => c.id === caseStudy.id)
-  }, [caseStudy, isCustom])
+    if (isCustom || !baseCaseStudy) return -1
+    return CASE_STUDIES.findIndex((c) => c.id === baseCaseStudy.id)
+  }, [baseCaseStudy, isCustom])
 
   const prevCaseStudy = currentIndex > 0 ? CASE_STUDIES[currentIndex - 1] : null
   const nextCaseStudy =
@@ -119,60 +142,163 @@ function CaseStudyWorkspacePage() {
       ? CASE_STUDIES[currentIndex + 1]
       : null
 
-  const [seedNodes, setSeedNodes] = useState<Node[]>([])
+  const resolvedCaseStudy = useMemo(() => {
+    if (!baseCaseStudy) return null
+    return resolveCaseStudyForDiagram(baseCaseStudy, requestedDiagram)
+  }, [baseCaseStudy, requestedDiagram])
+
+  if (!baseCaseStudy || !resolvedCaseStudy) {
+    return (
+      <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center gap-3">
+        <h1 className="text-lg font-bold">Case Study Not Found</h1>
+        <Link
+          to="/case-studies"
+          className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+        >
+          Back to Case Studies
+        </Link>
+      </main>
+    )
+  }
+
+  const storageKey = getCaseStudyStorageKey(
+    baseCaseStudy,
+    resolvedCaseStudy.diagramType
+  )
+  const availableDiagrams = getCaseStudyDiagrams(baseCaseStudy)
+
+  return (
+    <CaseStudyWorkspace
+      key={storageKey}
+      baseCaseStudy={baseCaseStudy}
+      caseStudy={resolvedCaseStudy}
+      storageKey={storageKey}
+      availableDiagrams={availableDiagrams.map((d) => d.diagramType)}
+      onSelectDiagram={(diagramType) => {
+        navigate({
+          to: '/case-study/$caseStudyId',
+          params: { caseStudyId: baseCaseStudy.id },
+          search: { diagram: diagramType },
+          replace: true,
+        })
+      }}
+      isCustom={isCustom}
+      currentIndex={currentIndex}
+      prevCaseStudy={prevCaseStudy}
+      nextCaseStudy={nextCaseStudy}
+    />
+  )
+}
+
+interface CaseStudyWorkspaceProps {
+  baseCaseStudy: CaseStudy
+  caseStudy: CaseStudy
+  storageKey: string
+  availableDiagrams: PuzzleDiagramType[]
+  onSelectDiagram: (diagramType: PuzzleDiagramType) => void
+  isCustom: boolean
+  currentIndex: number
+  prevCaseStudy: CaseStudy | null
+  nextCaseStudy: CaseStudy | null
+}
+
+function CaseStudyWorkspace({
+  baseCaseStudy,
+  caseStudy,
+  storageKey,
+  availableDiagrams,
+  onSelectDiagram,
+  isCustom,
+  currentIndex,
+  prevCaseStudy,
+  nextCaseStudy,
+}: CaseStudyWorkspaceProps) {
+  const navigate = useNavigate()
+
+  const initialDefaultNodes = useMemo(
+    () => getInitialNodesForCaseStudy(caseStudy),
+    [caseStudy]
+  )
+
+  const [seedNodes, setSeedNodes] = useState<Node[]>(initialDefaultNodes)
   const [seedEdges, setSeedEdges] = useState<Edge[]>([])
   const [userNodeCount, setUserNodeCount] = useState(0)
   const [resetKey, setResetKey] = useState(0)
   const [showBrief, setShowBrief] = useState(true)
   const [showReference, setShowReference] = useState(false)
-  const [hasSubmitted, setHasSubmitted] = useState(false)
+  const [showRevealConfirm, setShowRevealConfirm] = useState(false)
+  const [attempts, setAttempts] = useState(0)
+  const [hasPassed, setHasPassed] = useState(false)
+  const [revealedReference, setRevealedReference] = useState(false)
+  const [completedDiagramTypes, setCompletedDiagramTypes] = useState<
+    Set<PuzzleDiagramType>
+  >(() => new Set())
   const [evaluation, setEvaluation] = useState<CaseStudyEvaluation | null>(null)
   const [checkedDeliverables, setCheckedDeliverables] = useState<number[]>([])
   const [highlightedTerms, setHighlightedTerms] = useState<HighlightedTerm[]>([])
   const [hintsUsed, setHintsUsed] = useState(0)
 
-  const latestNodesRef = useRef<Node[]>([])
+  const latestNodesRef = useRef<Node[]>(initialDefaultNodes)
   const latestEdgesRef = useRef<Edge[]>([])
+  const hasHydratedDraftRef = useRef(false)
 
-  // Load saved draft (or pre-placed boundary) when switching cases
+  // Hydrate saved draft from localStorage once this case study + diagram mounts
   useEffect(() => {
-    if (!caseStudy) return
-    const draft = getCaseStudyDraft(caseStudy.id)
-    const nodes =
-      draft && draft.nodes.length > 0
-        ? draft.nodes
-        : getInitialNodesForCaseStudy(caseStudy)
-    const edges = draft?.edges || []
-    latestNodesRef.current = nodes
-    latestEdgesRef.current = edges
-    setSeedNodes(nodes)
-    setSeedEdges(edges)
-    setUserNodeCount(nodes.filter((n) => n.type !== 'boundary').length)
-    setCheckedDeliverables(draft?.checkedDeliverables || [])
-    setHighlightedTerms(draft?.highlightedTerms || [])
-    setHintsUsed(draft?.hintsUsed || 0)
-    setHasSubmitted(Boolean(draft?.hasSubmitted))
-    setEvaluation(null)
-    setShowReference(false)
-    setShowBrief(true)
-    setResetKey((k) => k + 1)
-  }, [caseStudy])
+    const draft = getCaseStudyDraft(storageKey)
+    const allProgress = !isCustom ? getAllCaseStudyProgress() : {}
+    const savedProgress = allProgress[storageKey]
+    const alreadyPassed = Boolean(draft?.hasPassed || savedProgress?.completed)
+    if (alreadyPassed) {
+      setHasPassed(true)
+    }
+
+    if (availableDiagrams.length > 1) {
+      const done = new Set<PuzzleDiagramType>()
+      for (const dt of availableDiagrams) {
+        const key = getCaseStudyStorageKey(baseCaseStudy, dt)
+        if (allProgress[key]?.completed) {
+          done.add(dt)
+        }
+      }
+      setCompletedDiagramTypes(done)
+    }
+
+    if (draft) {
+      const nodes =
+        draft.nodes.length > 0 ? draft.nodes : getInitialNodesForCaseStudy(caseStudy)
+      const edges = draft.edges || []
+      latestNodesRef.current = nodes
+      latestEdgesRef.current = edges
+      setSeedNodes(nodes)
+      setSeedEdges(edges)
+      setUserNodeCount(nodes.filter((n) => n.type !== 'boundary').length)
+      setCheckedDeliverables(draft.checkedDeliverables || [])
+      setHighlightedTerms(draft.highlightedTerms || [])
+      setHintsUsed(draft.hintsUsed || 0)
+      setAttempts(draft.attempts || (draft.hasSubmitted ? 1 : 0))
+      setRevealedReference(Boolean(draft.revealedReference))
+      setResetKey((k) => k + 1)
+    }
+    hasHydratedDraftRef.current = true
+  }, [availableDiagrams, baseCaseStudy, caseStudy, isCustom, storageKey])
 
   const persistExtraDraftState = useCallback(
     (patch: {
       checkedDeliverables?: number[]
       highlightedTerms?: HighlightedTerm[]
       hintsUsed?: number
+      attempts?: number
       hasSubmitted?: boolean
+      hasPassed?: boolean
+      revealedReference?: boolean
     }) => {
-      if (!caseStudy) return
-      saveCaseStudyDraft(caseStudy.id, {
+      saveCaseStudyDraft(storageKey, {
         nodes: latestNodesRef.current,
         edges: latestEdgesRef.current,
         ...patch,
       })
     },
-    [caseStudy]
+    [storageKey]
   )
 
   const handleDiagramChange = useCallback(
@@ -180,32 +306,60 @@ function CaseStudyWorkspacePage() {
       latestNodesRef.current = nodes
       latestEdgesRef.current = edges
       setUserNodeCount(nodes.filter((n) => n.type !== 'boundary').length)
-      if (caseStudy) {
-        saveCaseStudyDraft(caseStudy.id, { nodes, edges })
-      }
+      if (!hasHydratedDraftRef.current) return
+      saveCaseStudyDraft(storageKey, { nodes, edges })
     },
-    [caseStudy]
+    [storageKey]
   )
 
   const handleSubmitModel = useCallback(() => {
     if (!caseStudy) return
+    const isAssisted = revealedReference && !hasPassed
     const result = evaluateCaseStudy(
       caseStudy,
       latestNodesRef.current,
       latestEdgesRef.current,
-      hintsUsed
+      hintsUsed,
+      { revealedReference: isAssisted }
     )
+    const nextAttempts = attempts + 1
+    const passedNow = !isAssisted && result.score >= 80
+    const nextHasPassed = hasPassed || passedNow
+
     setEvaluation(result)
-    setHasSubmitted(true)
+    setAttempts(nextAttempts)
+    if (passedNow) {
+      setHasPassed(true)
+      setCompletedDiagramTypes((prev) => {
+        const next = new Set(prev)
+        next.add(caseStudy.diagramType)
+        return next
+      })
+    }
     setShowBrief(true)
-    persistExtraDraftState({ hasSubmitted: true })
+    persistExtraDraftState({
+      hasSubmitted: true,
+      attempts: nextAttempts,
+      hasPassed: nextHasPassed,
+    })
     if (!isCustom) {
-      saveCaseStudyProgress(caseStudy.id, result.score, result.stars)
-      if (result.score >= 80) {
+      saveCaseStudyProgress(storageKey, result.score, result.stars, {
+        assisted: isAssisted,
+      })
+      if (passedNow) {
         confetti({ particleCount: 70, spread: 60, origin: { y: 0.65 } })
       }
     }
-  }, [caseStudy, hintsUsed, isCustom, persistExtraDraftState])
+  }, [
+    attempts,
+    caseStudy,
+    hasPassed,
+    hintsUsed,
+    isCustom,
+    persistExtraDraftState,
+    revealedReference,
+    storageKey,
+  ])
 
   const handleRetry = useCallback(() => {
     setEvaluation(null)
@@ -219,16 +373,17 @@ function CaseStudyWorkspacePage() {
     })
   }, [])
 
-  const handleGiveUpRevealReference = useCallback(() => {
-    setHasSubmitted(true)
-    persistExtraDraftState({ hasSubmitted: true })
+  const handleConfirmRevealReference = useCallback(() => {
+    setShowRevealConfirm(false)
+    setRevealedReference(true)
+    persistExtraDraftState({ hasSubmitted: true, revealedReference: true })
     setShowBrief(false)
     setShowReference(true)
   }, [persistExtraDraftState])
 
   const handleResetCanvas = useCallback(() => {
     if (!caseStudy) return
-    clearCaseStudyDraft(caseStudy.id)
+    clearCaseStudyDraft(storageKey)
     const initialNodes = getInitialNodesForCaseStudy(caseStudy)
     latestNodesRef.current = initialNodes
     latestEdgesRef.current = []
@@ -238,11 +393,13 @@ function CaseStudyWorkspacePage() {
     setCheckedDeliverables([])
     setHighlightedTerms([])
     setHintsUsed(0)
-    setHasSubmitted(false)
+    setAttempts(0)
+    setRevealedReference(false)
     setEvaluation(null)
     setShowReference(false)
+    setShowBrief(true)
     setResetKey((k) => k + 1)
-  }, [caseStudy])
+  }, [caseStudy, storageKey])
 
   const handleLoadReferenceIntoCanvas = useCallback(() => {
     if (!caseStudy) return
@@ -263,11 +420,19 @@ function CaseStudyWorkspacePage() {
     latestNodesRef.current = refNodes
     latestEdgesRef.current = refEdges
     setUserNodeCount(refNodes.filter((n) => n.type !== 'boundary').length)
-    saveCaseStudyDraft(caseStudy.id, { nodes: refNodes, edges: refEdges })
+    const markRevealed = !hasPassed || revealedReference
+    if (!hasPassed) {
+      setRevealedReference(true)
+    }
+    saveCaseStudyDraft(storageKey, {
+      nodes: refNodes,
+      edges: refEdges,
+      revealedReference: markRevealed,
+    })
     setSeedNodes(refNodes)
     setSeedEdges(refEdges)
     setResetKey((k) => k + 1)
-  }, [caseStudy])
+  }, [caseStudy, hasPassed, revealedReference, storageKey])
 
   const handleToggleDeliverable = useCallback(
     (index: number) => {
@@ -333,103 +498,166 @@ function CaseStudyWorkspacePage() {
     })
   }, [persistExtraDraftState])
 
-  if (!caseStudy) {
-    return (
-      <main className="min-h-screen flex flex-col items-center justify-center p-6 text-center gap-3">
-        <h1 className="text-lg font-bold">Case Study Not Found</h1>
-        <Link
-          to="/case-studies"
-          className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-        >
-          Back to Case Studies
-        </Link>
-      </main>
-    )
-  }
+  const handleExitReference = useCallback(() => {
+    setShowReference(false)
+    setShowBrief(true)
+  }, [])
 
-  const customHeader = (
-    <div className="h-12 px-3 sm:px-4 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)] flex items-center justify-between gap-2 shrink-0">
+  const workspaceHeader = (
+    <div className="h-12 px-3 sm:px-4 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)] flex items-center justify-between gap-2 shrink-0 select-none">
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-        <Link
-          to="/case-studies"
-          className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors shrink-0"
-          title="Back to Case Studies"
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </Link>
-        <button
-          type="button"
-          onClick={() => setShowBrief((v) => !v)}
-          className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors shrink-0"
-          title={showBrief ? 'Hide brief panel' : 'Show brief panel'}
-        >
-          {showBrief ? (
-            <PanelLeftClose className="w-4 h-4" />
-          ) : (
-            <PanelLeftOpen className="w-4 h-4" />
-          )}
-        </button>
+        {showReference && !isCustom ? (
+          <button
+            type="button"
+            onClick={handleExitReference}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--bg-secondary)] border border-[var(--border-default)] text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors shrink-0 cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Brief</span>
+          </button>
+        ) : (
+          <>
+            <Link
+              to="/case-studies"
+              className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors shrink-0"
+              title="Back to Case Studies"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setShowBrief((v) => !v)}
+              className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors shrink-0 cursor-pointer"
+              title={showBrief ? 'Hide brief panel' : 'Show brief panel'}
+            >
+              {showBrief ? (
+                <PanelLeftClose className="w-4 h-4" />
+              ) : (
+                <PanelLeftOpen className="w-4 h-4" />
+              )}
+            </button>
+          </>
+        )}
 
         <span className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate">
           {caseStudy.title}
         </span>
 
-        {!isCustom && currentIndex !== -1 && (
-          <div className="hidden sm:flex items-center gap-0.5 ml-1 pl-2 border-l border-[var(--border-subtle)] shrink-0">
-            <button
-              type="button"
-              disabled={!prevCaseStudy}
-              onClick={() =>
-                prevCaseStudy &&
-                navigate({
-                  to: '/case-study/$caseStudyId',
-                  params: { caseStudyId: prevCaseStudy.id },
-                })
-              }
-              className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] disabled:opacity-30 disabled:pointer-events-none"
-              title="Previous case study"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-            </button>
-            <span className="text-[11px] font-medium text-[var(--text-tertiary)] px-1 whitespace-nowrap">
-              Case {currentIndex + 1} of {CASE_STUDIES.length}
-            </span>
-            <button
-              type="button"
-              disabled={!nextCaseStudy}
-              onClick={() =>
-                nextCaseStudy &&
-                navigate({
-                  to: '/case-study/$caseStudyId',
-                  params: { caseStudyId: nextCaseStudy.id },
-                })
-              }
-              className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] disabled:opacity-30 disabled:pointer-events-none"
-              title="Next case study"
-            >
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
+        {showReference && !isCustom ? (
+          <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--notion-blue-bg)] text-[var(--notion-blue-text)] text-[11px] font-medium shrink-0">
+            <Columns2 className="w-3 h-3" />
+            Comparing Reference
+          </span>
+        ) : (
+          !isCustom &&
+          currentIndex !== -1 && (
+            <div className="hidden sm:flex items-center gap-0.5 ml-1 pl-2 border-l border-[var(--border-subtle)] shrink-0">
+              <button
+                type="button"
+                disabled={!prevCaseStudy}
+                onClick={() =>
+                  prevCaseStudy &&
+                  navigate({
+                    to: '/case-study/$caseStudyId',
+                    params: { caseStudyId: prevCaseStudy.id },
+                  })
+                }
+                className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                title="Previous case study"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <span className="text-[11px] font-medium text-[var(--text-tertiary)] px-1 whitespace-nowrap">
+                Case {currentIndex + 1} of {CASE_STUDIES.length}
+              </span>
+              <button
+                type="button"
+                disabled={!nextCaseStudy}
+                onClick={() =>
+                  nextCaseStudy &&
+                  navigate({
+                    to: '/case-study/$caseStudyId',
+                    params: { caseStudyId: nextCaseStudy.id },
+                  })
+                }
+                className="p-1 rounded text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
+                title="Next case study"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )
         )}
       </div>
 
+      {/* Multi-diagram perspective switcher */}
+      {availableDiagrams.length > 1 && (
+        <div
+          role="tablist"
+          aria-label="Case study diagram perspectives"
+          className="hidden md:inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-subtle)] shrink-0"
+        >
+          {availableDiagrams.map((dt) => {
+            const isActive = dt === caseStudy.diagramType
+            const isDone = completedDiagramTypes.has(dt)
+            const shortLabel =
+              dt === 'use_case'
+                ? 'Use Case'
+                : dt === 'er'
+                  ? 'ER'
+                  : dt === 'class'
+                    ? 'Class'
+                    : 'DFD'
+            return (
+              <button
+                key={dt}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => onSelectDiagram(dt)}
+                title={`Model ${DIAGRAM_TYPE_META[dt].label}`}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] text-[11px] font-semibold transition-all cursor-pointer ${
+                  isActive
+                    ? 'bg-[var(--bg-primary)] text-[var(--text-primary)] shadow-xs border border-[var(--border-subtle)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+                }`}
+              >
+                <span>{shortLabel}</span>
+                {isDone && (
+                  <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                )}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {showReference && !isCustom && (
+        {showReference && !isCustom ? (
           <button
             type="button"
-            onClick={() => {
-              setShowReference(false)
-              setShowBrief(true)
-            }}
-            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors"
+            onClick={handleExitReference}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-900 text-white dark:bg-white dark:text-neutral-900 hover:opacity-90 transition-opacity cursor-pointer"
           >
-            Hide Reference
+            Exit Compare
           </button>
+        ) : (
+          !isCustom &&
+          (hasPassed || revealedReference) && (
+            <button
+              type="button"
+              onClick={handleToggleReference}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
+            >
+              <Columns2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Compare Reference</span>
+            </button>
+          )
         )}
         <button
           type="button"
           onClick={handleResetCanvas}
-          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors"
+          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
           title="Reset case study canvas"
         >
           Reset
@@ -448,68 +676,132 @@ function CaseStudyWorkspacePage() {
     ) : null
 
   return (
-    <main className="flex-1 w-full lg:h-[calc(100vh-3.5rem)] min-h-[calc(100vh-3.5rem)] flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden bg-[var(--bg-primary)]">
-      {showBrief && (
-        <div className="max-h-[46vh] lg:max-h-none lg:h-full overflow-hidden flex">
-          <CaseStudyBriefPanel
-            caseStudy={caseStudy}
-            isCustom={isCustom}
-            canSubmit={userNodeCount > 0}
-            checkedDeliverables={checkedDeliverables}
-            onToggleDeliverable={handleToggleDeliverable}
-            highlightedTerms={highlightedTerms}
-            onAddHighlightedTerm={handleAddHighlightedTerm}
-            onRemoveHighlightedTerm={handleRemoveHighlightedTerm}
-            onCycleHighlightedTermKind={handleCycleHighlightedTermKind}
-            hintsUsed={hintsUsed}
-            onRevealHint={handleRevealHint}
-            evaluation={evaluation}
-            hasSubmitted={hasSubmitted}
-            hasNextCase={Boolean(nextCaseStudy)}
-            showReference={showReference}
-            onSubmitModel={handleSubmitModel}
-            onRetry={handleRetry}
-            onNextCase={() => {
-              if (!nextCaseStudy) return
-              navigate({
-                to: '/case-study/$caseStudyId',
-                params: { caseStudyId: nextCaseStudy.id },
-              })
-            }}
-            onToggleReference={handleToggleReference}
-            onGiveUpRevealReference={handleGiveUpRevealReference}
-          />
+    <main className="flex-1 w-full h-full min-h-0 flex flex-col overflow-hidden bg-[var(--bg-primary)]">
+      {workspaceHeader}
+
+      {/* Mobile multi-diagram switcher */}
+      {availableDiagrams.length > 1 && (
+        <div className="md:hidden px-3 py-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)]/50 flex items-center gap-1 overflow-x-auto shrink-0">
+          {availableDiagrams.map((dt) => {
+            const isActive = dt === caseStudy.diagramType
+            const isDone = completedDiagramTypes.has(dt)
+            const shortLabel =
+              dt === 'use_case'
+                ? 'Use Case'
+                : dt === 'er'
+                  ? 'ER'
+                  : dt === 'class'
+                    ? 'Class'
+                    : 'DFD'
+            return (
+              <button
+                key={dt}
+                type="button"
+                onClick={() => onSelectDiagram(dt)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
+                  isActive
+                    ? 'bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-default)] shadow-2xs'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <span>{shortLabel}</span>
+                {isDone && (
+                  <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                )}
+              </button>
+            )
+          })}
         </div>
       )}
 
-      <div className="flex-1 min-w-0 min-h-[420px] lg:min-h-0 flex flex-col">
-        <StudioCanvas
-          puzzle={{
-            initialNodes: seedNodes,
-            initialEdges: seedEdges,
-            diagramType: caseStudy.diagramType,
-            title: caseStudy.title,
-            resetKey,
-            onDiagramChange: handleDiagramChange,
-            customHeader,
-            hideInspector: showReference,
-            collapseInspectorByDefault: true,
-            emptyStateHint,
-            highlightedNodeIds: evaluation?.offendingNodeIds,
-          }}
-        />
+      <div className="flex-1 min-h-0 w-full flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+        {showBrief && (
+          <div className="max-h-[44vh] lg:max-h-none lg:h-full shrink-0 overflow-hidden flex">
+            <CaseStudyBriefPanel
+              caseStudy={caseStudy}
+              isCustom={isCustom}
+              canSubmit={userNodeCount > 0}
+              checkedDeliverables={checkedDeliverables}
+              onToggleDeliverable={handleToggleDeliverable}
+              highlightedTerms={highlightedTerms}
+              onAddHighlightedTerm={handleAddHighlightedTerm}
+              onRemoveHighlightedTerm={handleRemoveHighlightedTerm}
+              onCycleHighlightedTermKind={handleCycleHighlightedTermKind}
+              hintsUsed={hintsUsed}
+              attempts={attempts}
+              onRevealHint={handleRevealHint}
+              evaluation={evaluation}
+              hasPassed={hasPassed}
+              revealedReference={revealedReference}
+              hasNextCase={Boolean(nextCaseStudy)}
+              showReference={showReference}
+              onSubmitModel={handleSubmitModel}
+              onRetry={handleRetry}
+              onNextCase={() => {
+                if (!nextCaseStudy) return
+                navigate({
+                  to: '/case-study/$caseStudyId',
+                  params: { caseStudyId: nextCaseStudy.id },
+                })
+              }}
+              onToggleReference={handleToggleReference}
+              onRequestRevealReference={() => setShowRevealConfirm(true)}
+            />
+          </div>
+        )}
+
+        <div className="flex-1 min-w-0 min-h-[380px] lg:min-h-0 lg:h-full flex flex-col overflow-hidden">
+          {showReference && !isCustom && (
+            <div className="h-10 px-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-secondary)]/50 flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                  Your Diagram
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-[var(--bg-tertiary)] text-[var(--text-secondary)] text-[10px] font-medium leading-none shrink-0">
+                  Editable
+                </span>
+              </div>
+            </div>
+          )}
+
+          <div className="flex-1 min-h-0 flex flex-col">
+            <StudioCanvas
+              puzzle={{
+                initialNodes: seedNodes,
+                initialEdges: seedEdges,
+                diagramType: caseStudy.diagramType,
+                title: caseStudy.title,
+                resetKey: `${storageKey}-${resetKey}`,
+                onDiagramChange: handleDiagramChange,
+                customHeader: <></>,
+                hideInspector: showReference,
+                collapseInspectorByDefault: true,
+                emptyStateHint,
+                highlightedNodeIds: evaluation?.offendingNodeIds,
+              }}
+            />
+          </div>
+        </div>
+
+        {showReference && !isCustom && (
+          <ReferenceSolutionSplit
+            caseStudy={caseStudy}
+            onClose={handleExitReference}
+            onLoadIntoCanvas={handleLoadReferenceIntoCanvas}
+          />
+        )}
       </div>
 
-      {showReference && !isCustom && (
-        <ReferenceSolutionSplit
-          caseStudy={caseStudy}
-          onClose={() => {
-            setShowReference(false)
-            setShowBrief(true)
-          }}
-          onLoadIntoCanvas={handleLoadReferenceIntoCanvas}
-        />
-      )}
+      <ConfirmDialog
+        isOpen={showRevealConfirm}
+        title="Reveal Reference Solution?"
+        description="Viewing the reference before passing locks stars (0★) for this run. You can reset the canvas anytime to earn stars unaided."
+        confirmLabel="Reveal Reference"
+        cancelLabel="Keep Trying"
+        variant="default"
+        onConfirm={handleConfirmRevealReference}
+        onCancel={() => setShowRevealConfirm(false)}
+      />
     </main>
   )
 }

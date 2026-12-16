@@ -5,15 +5,15 @@
   "diagramType": "er",
   "difficulty": "Intermediate",
   "domain": "E-Commerce",
-  "statement": "Model the relational schema for an online store. A Customer can place many Orders, and each Order contains one or more Order Items referencing a Product (storing quantity and unit_price at purchase time). Each Order has at most one Payment record tracking amount, method, and status.",
+  "statement": "Model the relational database for an online storefront. Shoppers can place multiple orders over time, and each order can include one or more products from the catalog. Because catalog prices change later, the system must preserve the quantity and exact unit price paid for each product in an order. An order may also have at most one payment record capturing the amount, payment method, and status.",
   "deliverables": [
-    "Normalize line items and historical pricing into 3NF.",
-    "Distinguish 1:N relationships from optional 1:1 links."
+    "Ensure historical line-item quantities and prices are normalized cleanly.",
+    "Distinguish one-to-many relationships from optional one-to-one links."
   ],
   "hints": [
-    "OrderItem resolves the many-to-many relationship between Order and Product and stores unit_price.",
-    "Use 1:1 Crow's Foot cardinality between Order and Payment.",
-    "Ensure every entity has a Primary Key."
+    "An order contains many products and a product appears in many orders — what table captures quantity and historical price at purchase time?",
+    "Check how Payment relates to Order: an order might still be unpaid, or have a single payment record.",
+    "Connect Customer (1:N) Order, Order (1:N) OrderItem, Product (1:N) OrderItem, and Order (1:0..1) Payment."
   ],
   "concepts": [
     {
@@ -34,14 +34,14 @@
       "id": "order-item",
       "label": "OrderItem line-item entity",
       "acceptedNodeTypes": ["erEntity"],
-      "aliases": ["order item", "order_item", "orderitem", "line item", "order line"],
+      "aliases": ["order item", "order_item", "orderitem", "line item", "line_item", "lineitem", "order line", "order detail", "order_detail", "order product", "order_product", "cart item"],
       "minMembers": 2
     },
     {
       "id": "product",
       "label": "Product entity",
       "acceptedNodeTypes": ["erEntity"],
-      "aliases": ["product", "products", "item", "sku"],
+      "aliases": ["product", "products", "item", "sku", "catalog", "merchandise"],
       "minMembers": 2
     },
     {
@@ -96,9 +96,9 @@
         "data": {
           "label": "Customer",
           "nodeType": "erEntity",
-          "erAttributes": [
-            { "id": "a1", "name": "customer_id", "type": "uuid", "isPrimaryKey": true },
-            { "id": "a2", "name": "email", "type": "varchar(180)" }
+          "attributes": [
+            { "id": "a1", "name": "customer_id", "dataType": "uuid", "isPrimaryKey": true },
+            { "id": "a2", "name": "email", "dataType": "varchar(180)" }
           ]
         }
       },
@@ -109,10 +109,10 @@
         "data": {
           "label": "Order",
           "nodeType": "erEntity",
-          "erAttributes": [
-            { "id": "a1", "name": "order_id", "type": "uuid", "isPrimaryKey": true },
-            { "id": "a2", "name": "customer_id", "type": "uuid", "isForeignKey": true },
-            { "id": "a3", "name": "created_at", "type": "timestamp" }
+          "attributes": [
+            { "id": "a1", "name": "order_id", "dataType": "uuid", "isPrimaryKey": true },
+            { "id": "a2", "name": "customer_id", "dataType": "uuid", "isForeignKey": true },
+            { "id": "a3", "name": "created_at", "dataType": "timestamp" }
           ]
         }
       },
@@ -123,12 +123,12 @@
         "data": {
           "label": "OrderItem",
           "nodeType": "erEntity",
-          "erAttributes": [
-            { "id": "a1", "name": "order_item_id", "type": "uuid", "isPrimaryKey": true },
-            { "id": "a2", "name": "order_id", "type": "uuid", "isForeignKey": true },
-            { "id": "a3", "name": "product_id", "type": "uuid", "isForeignKey": true },
-            { "id": "a4", "name": "quantity", "type": "int" },
-            { "id": "a5", "name": "unit_price", "type": "decimal(10,2)" }
+          "attributes": [
+            { "id": "a1", "name": "order_item_id", "dataType": "uuid", "isPrimaryKey": true },
+            { "id": "a2", "name": "order_id", "dataType": "uuid", "isForeignKey": true },
+            { "id": "a3", "name": "product_id", "dataType": "uuid", "isForeignKey": true },
+            { "id": "a4", "name": "quantity", "dataType": "int" },
+            { "id": "a5", "name": "unit_price", "dataType": "decimal(10,2)" }
           ]
         }
       },
@@ -139,10 +139,10 @@
         "data": {
           "label": "Product",
           "nodeType": "erEntity",
-          "erAttributes": [
-            { "id": "a1", "name": "product_id", "type": "uuid", "isPrimaryKey": true },
-            { "id": "a2", "name": "name", "type": "varchar(140)" },
-            { "id": "a3", "name": "price", "type": "decimal(10,2)" }
+          "attributes": [
+            { "id": "a1", "name": "product_id", "dataType": "uuid", "isPrimaryKey": true },
+            { "id": "a2", "name": "name", "dataType": "varchar(140)" },
+            { "id": "a3", "name": "price", "dataType": "decimal(10,2)" }
           ]
         }
       },
@@ -153,20 +153,20 @@
         "data": {
           "label": "Payment",
           "nodeType": "erEntity",
-          "erAttributes": [
-            { "id": "a1", "name": "payment_id", "type": "uuid", "isPrimaryKey": true },
-            { "id": "a2", "name": "order_id", "type": "uuid", "isForeignKey": true },
-            { "id": "a3", "name": "amount", "type": "decimal(10,2)" },
-            { "id": "a4", "name": "status", "type": "varchar(24)" }
+          "attributes": [
+            { "id": "a1", "name": "payment_id", "dataType": "uuid", "isPrimaryKey": true },
+            { "id": "a2", "name": "order_id", "dataType": "uuid", "isForeignKey": true },
+            { "id": "a3", "name": "amount", "dataType": "decimal(10,2)" },
+            { "id": "a4", "name": "status", "dataType": "varchar(24)" }
           ]
         }
       }
     ],
     "edges": [
-      { "id": "e1", "source": "er-cust", "target": "er-order", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "N" } },
-      { "id": "e2", "source": "er-order", "target": "er-item", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "N" } },
-      { "id": "e3", "source": "er-prod", "target": "er-item", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "N" } },
-      { "id": "e4", "source": "er-order", "target": "er-pay", "data": { "relationshipType": "er", "erSourceCardinality": "1", "erTargetCardinality": "0..1" } }
+      { "id": "e1", "source": "er-cust", "target": "er-order", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+      { "id": "e2", "source": "er-order", "target": "er-item", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "one_or_many" } },
+      { "id": "e3", "source": "er-prod", "target": "er-item", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+      { "id": "e4", "source": "er-order", "target": "er-pay", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_one" } }
     ]
   }
 }

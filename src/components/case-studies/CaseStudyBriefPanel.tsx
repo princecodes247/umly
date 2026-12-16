@@ -32,16 +32,18 @@ interface CaseStudyBriefPanelProps {
   onRemoveHighlightedTerm: (text: string) => void
   onCycleHighlightedTermKind: (text: string) => void
   hintsUsed: number
+  attempts: number
   onRevealHint: () => void
   evaluation: CaseStudyEvaluation | null
-  hasSubmitted: boolean
+  hasPassed: boolean
+  revealedReference: boolean
   hasNextCase: boolean
   showReference: boolean
   onSubmitModel: () => void
   onRetry: () => void
   onNextCase: () => void
   onToggleReference: () => void
-  onGiveUpRevealReference: () => void
+  onRequestRevealReference: () => void
 }
 
 export function getDefaultKindForDiagram(
@@ -79,48 +81,61 @@ export function CaseStudyBriefPanel({
   onRemoveHighlightedTerm,
   onCycleHighlightedTermKind,
   hintsUsed,
+  attempts,
   onRevealHint,
   evaluation,
-  hasSubmitted,
+  hasPassed,
+  revealedReference,
   hasNextCase,
   showReference,
   onSubmitModel,
   onRetry,
   onNextCase,
   onToggleReference,
-  onGiveUpRevealReference,
+  onRequestRevealReference,
 }: CaseStudyBriefPanelProps) {
   const [hintsOpen, setHintsOpen] = useState(false)
 
-  const statementSegments = useMemo(() => {
-    const text = caseStudy.statement
+  const statementParagraphs = useMemo(() => {
+    const rawParagraphs = caseStudy.statement
+      .split(/\n\s*\n/)
+      .map((p) => p.trim())
+      .filter(Boolean)
+
     if (highlightedTerms.length === 0) {
-      return [{ text, kind: null as string | null }]
+      return rawParagraphs.map((text) => [
+        { text, kind: null as string | null },
+      ])
     }
+
     const sorted = [...highlightedTerms]
       .map((t) => ({ text: t.text.trim(), kind: t.kind }))
       .filter((t) => t.text.length >= 2)
       .sort((a, b) => b.text.length - a.text.length)
 
     if (sorted.length === 0) {
-      return [{ text, kind: null as string | null }]
+      return rawParagraphs.map((text) => [
+        { text, kind: null as string | null },
+      ])
     }
 
     const escaped = sorted.map((t) =>
       t.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     )
     const regex = new RegExp(`(${escaped.join('|')})`, 'gi')
-    const parts = text.split(regex)
     const termKindMap = new Map(
       sorted.map((t) => [t.text.toLowerCase(), t.kind])
     )
 
-    return parts
-      .filter((p) => p.length > 0)
-      .map((part) => ({
-        text: part,
-        kind: termKindMap.get(part.toLowerCase()) ?? null,
-      }))
+    return rawParagraphs.map((para) =>
+      para
+        .split(regex)
+        .filter((p) => p.length > 0)
+        .map((part) => ({
+          text: part,
+          kind: termKindMap.get(part.toLowerCase()) ?? null,
+        }))
+    )
   }, [caseStudy.statement, highlightedTerms])
 
   const handleStatementMouseUp = (e: React.MouseEvent<HTMLParagraphElement>) => {
@@ -161,11 +176,85 @@ export function CaseStudyBriefPanel({
     }
   }
 
-  const maxEarnableStars = hintsUsed === 0 ? 3 : hintsUsed === 1 ? 2 : 1
+  const maxEarnableStars = revealedReference
+    ? 0
+    : hintsUsed === 0
+      ? 3
+      : hintsUsed === 1
+        ? 2
+        : 1
   const foundConcepts = evaluation?.conceptResults.filter((c) => c.matched) || []
   const missingConcepts = evaluation?.conceptResults.filter((c) => !c.matched) || []
   const missingRels = evaluation?.relationshipResults.filter((r) => !r.matched) || []
   const foundRels = evaluation?.relationshipResults.filter((r) => r.matched) || []
+  const memberWarnings = foundConcepts.filter((c) => Boolean(c.memberWarning))
+
+  const canCompareReference = !isCustom && (hasPassed || revealedReference)
+  const revealConceptDetails = Boolean(
+    evaluation &&
+      (evaluation.score >= 80 || revealedReference || attempts >= 2)
+  )
+  const revealRelationshipDetails = Boolean(
+    evaluation &&
+      (evaluation.score >= 80 || revealedReference || attempts >= 3)
+  )
+
+  const matchedLabelByConceptId = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const c of foundConcepts) {
+      if (c.matchedNodeLabels[0]) {
+        map.set(c.requirement.id, c.matchedNodeLabels[0])
+      }
+    }
+    return map
+  }, [foundConcepts])
+
+  const missingCategoryBreakdown = useMemo(() => {
+    if (missingConcepts.length === 0) return ''
+    const counts = new Map<string, number>()
+    for (const c of missingConcepts) {
+      const primaryType = c.requirement.acceptedNodeTypes?.[0]
+      const label =
+        primaryType === 'actor'
+          ? 'actor'
+          : primaryType === 'useCase'
+            ? 'use case'
+            : primaryType === 'erEntity'
+              ? 'entity'
+              : primaryType === 'umlClass'
+                ? 'type/class'
+                : primaryType === 'dfdExternalEntity'
+                  ? 'external entity'
+                  : primaryType === 'dfdProcess'
+                    ? 'process'
+                    : primaryType === 'dfdDataStore'
+                      ? 'data store'
+                      : 'element'
+      counts.set(label, (counts.get(label) || 0) + 1)
+    }
+    return Array.from(counts.entries())
+      .map(([name, count]) => {
+        if (count === 1) return `1 ${name}`
+        if (name === 'entity') return `${count} entities`
+        if (name === 'external entity') return `${count} external entities`
+        if (name === 'process') return `${count} processes`
+        if (name === 'type/class') return `${count} types/classes`
+        return `${count} ${name}s`
+      })
+      .join(', ')
+  }, [missingConcepts])
+
+  const actionableMissingRelPairs = useMemo(() => {
+    const pairs: { id: string; from: string; to: string }[] = []
+    for (const r of missingRels) {
+      const from = matchedLabelByConceptId.get(r.requirement.fromConceptId)
+      const to = matchedLabelByConceptId.get(r.requirement.toConceptId)
+      if (from && to) {
+        pairs.push({ id: r.requirement.id, from, to })
+      }
+    }
+    return pairs
+  }, [missingRels, matchedLabelByConceptId])
 
   return (
     <aside className="w-full lg:w-[340px] xl:w-[370px] shrink-0 h-full border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] bg-[var(--bg-primary)] flex flex-col min-h-0">
@@ -199,26 +288,40 @@ export function CaseStudyBriefPanel({
             </span>
           </div>
 
-          <p
-            onMouseUp={handleStatementMouseUp}
-            className="text-[13px] leading-relaxed text-[var(--text-primary)] select-text cursor-text"
-          >
-            {statementSegments.map((seg, idx) => {
-              if (!seg.kind) return <span key={idx}>{seg.text}</span>
-              const style =
-                KIND_HIGHLIGHT_STYLES[seg.kind] || DEFAULT_HIGHLIGHT_STYLE
-              return (
-                <mark
-                  key={idx}
-                  onClick={() => onRemoveHighlightedTerm(seg.text)}
-                  title="Click to remove highlight"
-                  className={`${style.mark} text-[var(--text-primary)] underline underline-offset-2 rounded px-0.5 cursor-pointer`}
-                >
-                  {seg.text}
-                </mark>
-              )
-            })}
-          </p>
+          <div className="space-y-2.5">
+            {statementParagraphs.map((segments, pIdx) => (
+              <p
+                key={pIdx}
+                onMouseUp={handleStatementMouseUp}
+                className="text-[13px] leading-relaxed text-[var(--text-primary)] select-text cursor-text"
+              >
+                {segments.map((seg, idx) => {
+                  if (!seg.kind) return <span key={idx}>{seg.text}</span>
+                  const style =
+                    KIND_HIGHLIGHT_STYLES[seg.kind] || DEFAULT_HIGHLIGHT_STYLE
+                  return (
+                    <mark
+                      key={idx}
+                      onClick={() => onRemoveHighlightedTerm(seg.text)}
+                      title="Click to remove highlight"
+                      className={`${style.mark} text-[var(--text-primary)] underline underline-offset-2 rounded px-0.5 cursor-pointer`}
+                    >
+                      {seg.text}
+                    </mark>
+                  )
+                })}
+              </p>
+            ))}
+          </div>
+
+          {caseStudy.scopeNote && (
+            <div className="pt-2 border-t border-[var(--border-subtle)] text-[11.5px] leading-relaxed text-[var(--text-secondary)]">
+              <span className="font-semibold text-[var(--text-primary)]">
+                Modeling focus:{' '}
+              </span>
+              {caseStudy.scopeNote}
+            </div>
+          )}
 
           {/* Draggable Tagged Chips */}
           {highlightedTerms.length > 0 && (
@@ -369,17 +472,24 @@ export function CaseStudyBriefPanel({
         {evaluation && (
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/50 p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1">
-                {[1, 2, 3].map((n) => (
-                  <Star
-                    key={n}
-                    className={`w-4 h-4 ${
-                      n <= evaluation.stars
-                        ? 'fill-amber-400 text-amber-400'
-                        : 'text-[var(--text-tertiary)]/40'
-                    }`}
-                  />
-                ))}
+              <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3].map((n) => (
+                    <Star
+                      key={n}
+                      className={`w-4 h-4 ${
+                        n <= evaluation.stars
+                          ? 'fill-amber-400 text-amber-400'
+                          : 'text-[var(--text-tertiary)]/40'
+                      }`}
+                    />
+                  ))}
+                </div>
+                {evaluation.assisted && (
+                  <span className="px-1.5 py-0.5 rounded bg-[var(--bg-tertiary)] text-[10px] font-medium text-[var(--text-tertiary)]">
+                    Guided
+                  </span>
+                )}
               </div>
               <span
                 className={`px-2 py-0.5 rounded-full text-xs font-bold ${
@@ -399,10 +509,10 @@ export function CaseStudyBriefPanel({
             </p>
 
             {/* Wrong / Syntax Warnings */}
-            {evaluation.syntaxWarnings.length > 0 && (
+            {(evaluation.syntaxWarnings.length > 0 || memberWarnings.length > 0) && (
               <div className="space-y-1">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                  Wrong / Issues ({evaluation.syntaxWarnings.length})
+                  Wrong / Issues ({evaluation.syntaxWarnings.length + memberWarnings.length})
                 </div>
                 {evaluation.syntaxWarnings.map((w) => (
                   <div
@@ -413,33 +523,123 @@ export function CaseStudyBriefPanel({
                     <span>{w.message}</span>
                   </div>
                 ))}
+                {memberWarnings.map((c) => (
+                  <div
+                    key={`mem-${c.requirement.id}`}
+                    className="flex items-start gap-1.5 text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded-lg p-2"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>
+                      <strong>{c.matchedNodeLabels[0] || c.requirement.label}:</strong>{' '}
+                      {c.memberWarning}
+                    </span>
+                  </div>
+                ))}
               </div>
             )}
 
-            {/* Missing */}
+            {/* Missing (Progressive — avoids leaking the exact answer key on attempt 1) */}
             {(missingConcepts.length > 0 || missingRels.length > 0) && (
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
                   Missing ({missingConcepts.length + missingRels.length})
                 </div>
-                {missingConcepts.map((c) => (
-                  <div
-                    key={c.requirement.id}
-                    className="flex items-start gap-1.5 text-xs text-[var(--text-secondary)]"
-                  >
-                    <XCircle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
-                    <span>{c.requirement.label}</span>
+
+                {!revealConceptDetails ? (
+                  <div className="rounded-lg border border-amber-500/20 bg-amber-50/50 dark:bg-amber-950/20 p-2.5 space-y-1.5 text-[11.5px] text-[var(--text-secondary)]">
+                    {missingConcepts.length > 0 && (
+                      <div className="flex items-start gap-1.5">
+                        <XCircle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                        <span>
+                          Missing elements: <strong className="text-[var(--text-primary)]">{missingCategoryBreakdown}</strong>
+                        </span>
+                      </div>
+                    )}
+                    {missingRels.length > 0 && (
+                      <div className="flex items-start gap-1.5">
+                        <XCircle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                        <span>
+                          Missing or mismatched connections:{' '}
+                          <strong className="text-[var(--text-primary)]">
+                            {missingRels.length}
+                          </strong>
+                        </span>
+                      </div>
+                    )}
+                    {actionableMissingRelPairs.slice(0, 3).map((pair) => (
+                      <div
+                        key={pair.id}
+                        className="pl-5 text-[11px] text-[var(--text-secondary)]"
+                      >
+                        • Check the link or direction between{' '}
+                        <strong className="text-[var(--text-primary)]">{pair.from}</strong> and{' '}
+                        <strong className="text-[var(--text-primary)]">{pair.to}</strong>.
+                      </div>
+                    ))}
+                    <p className="text-[10.5px] text-[var(--text-tertiary)] pt-0.5">
+                      Refine your diagram and resubmit for more specific clues, or unlock a hint above.
+                    </p>
                   </div>
-                ))}
-                {missingRels.map((r) => (
-                  <div
-                    key={r.requirement.id}
-                    className="flex items-start gap-1.5 text-xs text-[var(--text-secondary)]"
-                  >
-                    <XCircle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
-                    <span>{r.requirement.label}</span>
+                ) : !revealRelationshipDetails ? (
+                  <div className="space-y-1.5">
+                    {missingConcepts.map((c) => (
+                      <div
+                        key={c.requirement.id}
+                        className="flex items-start gap-1.5 text-xs text-[var(--text-secondary)]"
+                      >
+                        <XCircle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                        <span>{c.requirement.label}</span>
+                      </div>
+                    ))}
+                    {actionableMissingRelPairs.map((pair) => (
+                      <div
+                        key={pair.id}
+                        className="flex items-start gap-1.5 text-xs text-[var(--text-secondary)]"
+                      >
+                        <XCircle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                        <span>
+                          Check the relationship between{' '}
+                          <strong className="text-[var(--text-primary)]">{pair.from}</strong> and{' '}
+                          <strong className="text-[var(--text-primary)]">{pair.to}</strong>
+                        </span>
+                      </div>
+                    ))}
+                    {missingRels.length > actionableMissingRelPairs.length && (
+                      <div className="flex items-start gap-1.5 text-xs text-[var(--text-secondary)]">
+                        <XCircle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                        <span>
+                          {missingRels.length - actionableMissingRelPairs.length} more connection
+                          {missingRels.length - actionableMissingRelPairs.length === 1 ? '' : 's'} to
+                          wire once missing elements are added
+                        </span>
+                      </div>
+                    )}
+                    <p className="text-[10.5px] text-[var(--text-tertiary)] pt-0.5">
+                      Submit once more to see exact relationship expectations.
+                    </p>
                   </div>
-                ))}
+                ) : (
+                  <>
+                    {missingConcepts.map((c) => (
+                      <div
+                        key={c.requirement.id}
+                        className="flex items-start gap-1.5 text-xs text-[var(--text-secondary)]"
+                      >
+                        <XCircle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                        <span>{c.requirement.label}</span>
+                      </div>
+                    ))}
+                    {missingRels.map((r) => (
+                      <div
+                        key={r.requirement.id}
+                        className="flex items-start gap-1.5 text-xs text-[var(--text-secondary)]"
+                      >
+                        <XCircle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                        <span>{r.requirement.label}</span>
+                      </div>
+                    ))}
+                  </>
+                )}
               </div>
             )}
 
@@ -481,26 +681,26 @@ export function CaseStudyBriefPanel({
               type="button"
               disabled={!canSubmit}
               onClick={onSubmitModel}
-              className="w-full px-3 py-2 rounded-xl text-xs font-semibold bg-gray-900 text-white dark:bg-white dark:text-neutral-900 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity shadow-xs"
+              className="w-full px-3 py-2 rounded-xl text-xs font-semibold bg-gray-900 text-white dark:bg-white dark:text-neutral-900 hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity shadow-xs cursor-pointer"
             >
               Submit Model
             </button>
-            {!isCustom && !hasSubmitted && (
-              <button
-                type="button"
-                onClick={onGiveUpRevealReference}
-                className="w-full text-[11px] font-medium text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] transition-colors py-0.5"
-              >
-                Give up &amp; unlock reference
-              </button>
-            )}
-            {!isCustom && hasSubmitted && (
+            {canCompareReference && (
               <button
                 type="button"
                 onClick={onToggleReference}
-                className="w-full px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors"
+                className="w-full px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
               >
                 {showReference ? 'Hide Reference' : 'Compare Reference'}
+              </button>
+            )}
+            {!isCustom && !canCompareReference && attempts >= 1 && (
+              <button
+                type="button"
+                onClick={onRequestRevealReference}
+                className="w-full text-[11px] font-medium text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] transition-colors py-0.5 cursor-pointer"
+              >
+                Stuck? Reveal reference (0★)
               </button>
             )}
           </>
@@ -510,28 +710,39 @@ export function CaseStudyBriefPanel({
               <button
                 type="button"
                 onClick={onRetry}
-                className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold border border-[var(--border-subtle)] text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors"
+                className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold border border-[var(--border-subtle)] text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
               >
-                Retry
+                Edit &amp; Retry
               </button>
               {hasNextCase && (
                 <button
                   type="button"
                   onClick={onNextCase}
-                  className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-gray-900 text-white dark:bg-white dark:text-neutral-900 hover:opacity-90 transition-opacity shadow-xs"
+                  className="flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-gray-900 text-white dark:bg-white dark:text-neutral-900 hover:opacity-90 transition-opacity shadow-xs cursor-pointer"
                 >
                   Next Case →
                 </button>
               )}
             </div>
-            {!isCustom && (
+            {canCompareReference ? (
               <button
                 type="button"
                 onClick={onToggleReference}
-                className="w-full px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors"
+                className="w-full px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
               >
                 {showReference ? 'Hide Reference' : 'Compare Reference'}
               </button>
+            ) : (
+              !isCustom &&
+              attempts >= 1 && (
+                <button
+                  type="button"
+                  onClick={onRequestRevealReference}
+                  className="w-full text-[11px] font-medium text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] transition-colors py-0.5 cursor-pointer"
+                >
+                  Stuck? Reveal reference (0★)
+                </button>
+              )
             )}
           </div>
         )}

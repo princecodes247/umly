@@ -5,24 +5,24 @@
   "diagramType": "dfd",
   "difficulty": "Easy",
   "domain": "EdTech",
-  "statement": "Model a Level-1 Data Flow Diagram for an assignment portal. A Student uploads an assignment to \"1.0 Submit Assignment\", which stores the submission in \"D1 Submissions\". Later, an Instructor triggers \"2.0 Grade Submission\", which reads the submission from \"D1 Submissions\", records the score in \"D2 Grades\", and sends grade feedback back to the Student.",
+  "statement": "Model a Level-1 Data Flow Diagram for an online coursework portal. Students upload their completed assignments to the portal, which archives each file for later review. Instructors subsequently review those archived submissions, record final scores in a grades repository, and send grade feedback back to the student.",
   "deliverables": [
-    "Separate external entities, numbered processes, and data stores.",
-    "Ensure all data store access passes through a process.",
-    "Verify every process has both input and output flows."
+    "Separate external people, numbered processes, and persistent data stores.",
+    "Route all reads and writes to data stores through a process.",
+    "Check that every process has both incoming and outgoing data flows."
   ],
   "hints": [
-    "Student -> 1.0 Submit Assignment -> D1 Submissions.",
-    "Instructor and D1 Submissions both feed into 2.0 Grade Submission.",
-    "2.0 Grade Submission writes to D2 Grades and sends feedback to Student."
+    "Break the workflow into two core processes: one that handles student uploads and one that handles instructor grading.",
+    "You'll need two persistent data stores — one holding uploaded assignments and another holding recorded grades.",
+    "Flow: Student -> Submit Assignment -> Submissions store -> Grade Submission (also fed by Instructor) -> Grades store & feedback back to Student."
   ],
   "concepts": [
     { "id": "student", "label": "Student external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["student", "learner"] },
     { "id": "instructor", "label": "Instructor external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["instructor", "teacher", "professor", "grader"] },
-    { "id": "submit", "label": "Submit Assignment process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["submit", "submit assignment", "upload assignment"] },
-    { "id": "grade", "label": "Grade Submission process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["grade", "grade submission", "evaluate"] },
-    { "id": "submissions", "label": "Submissions data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["submissions", "submission"] },
-    { "id": "grades", "label": "Grades data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["grades", "grade", "scores"] }
+    { "id": "submit", "label": "Submit Assignment process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["submit", "submit assignment", "upload", "upload assignment", "receive assignment", "collect assignment", "archive"] },
+    { "id": "grade", "label": "Grade Submission process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["grade", "grade submission", "review submission", "score assignment", "mark assignment", "evaluate", "assess"] },
+    { "id": "submissions", "label": "Submissions data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["submissions", "submission", "assignments", "assignment files", "uploaded files", "homework"] },
+    { "id": "grades", "label": "Grades data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["grades", "grade", "gradebook", "scores", "marks", "results"] }
   ],
   "relationships": [
     { "id": "r-stu-sub", "label": "Student sends assignment to Submit process", "fromConceptId": "student", "toConceptId": "submit", "acceptedTypes": ["data_flow"], "directed": true },

@@ -1,6 +1,10 @@
 import type { Edge, Node } from '@xyflow/react'
 import type { DiagramType } from './diagramStorage'
-import type { UmlNodeData, UmlRelationshipType } from '../types/game'
+import type {
+  ErAttribute,
+  UmlNodeData,
+  UmlRelationshipType,
+} from '../types/game'
 import type {
   CaseStudy,
   CaseStudyEvaluation,
@@ -32,14 +36,20 @@ function singularize(word: string): string {
   return word
 }
 
+function getErAttributes(data: Partial<UmlNodeData>): ErAttribute[] {
+  if (Array.isArray(data.attributes)) {
+    return data.attributes
+  }
+  const legacy = (data as { erAttributes?: unknown }).erAttributes
+  return Array.isArray(legacy) ? (legacy as ErAttribute[]) : []
+}
+
 function getNodeSearchableText(node: Node): string {
   const data = (node.data || {}) as Partial<UmlNodeData>
   const parts: string[] = [data.label || '']
 
-  if (Array.isArray(data.erAttributes)) {
-    for (const attr of data.erAttributes) {
-      parts.push(attr.name)
-    }
+  for (const attr of getErAttributes(data)) {
+    parts.push(attr.name)
   }
   if (Array.isArray(data.classAttributes)) {
     for (const attr of data.classAttributes) {
@@ -57,7 +67,7 @@ function getNodeSearchableText(node: Node): string {
 
 function getNodeMemberCount(node: Node): number {
   const data = (node.data || {}) as Partial<UmlNodeData>
-  const erCount = Array.isArray(data.erAttributes) ? data.erAttributes.length : 0
+  const erCount = getErAttributes(data).length
   const classAttrCount = Array.isArray(data.classAttributes)
     ? data.classAttributes.length
     : 0
@@ -192,7 +202,7 @@ export function auditDiagramSyntax(
     for (const node of nonNoteNodes) {
       const data = (node.data || {}) as Partial<UmlNodeData>
       if (data.nodeType !== 'erEntity' && node.type !== 'erEntity') continue
-      const attrs = Array.isArray(data.erAttributes) ? data.erAttributes : []
+      const attrs = getErAttributes(data)
       const label = data.label || 'Entity'
       if (attrs.length === 0) {
         warnings.push({
@@ -265,8 +275,10 @@ export function evaluateCaseStudy(
   caseStudy: CaseStudy,
   nodes: Node[],
   edges: Edge[],
-  hintsUsed = 0
+  hintsUsed = 0,
+  options?: { revealedReference?: boolean }
 ): CaseStudyEvaluation {
+  const assisted = Boolean(options?.revealedReference)
   const syntaxWarnings = auditDiagramSyntax(caseStudy.diagramType, nodes, edges)
 
   // 1. Match concepts to user nodes
@@ -368,18 +380,22 @@ export function evaluateCaseStudy(
     score = Math.round(conceptScore + relScore + syntaxScore)
   }
 
+  const clampedScore = Math.max(0, Math.min(100, score))
+
   let summary = ''
-  if (score >= 90 && errorCount === 0) {
+  if (assisted && clampedScore >= 80 && errorCount === 0) {
+    summary =
+      'Matches the core requirements. Because the reference was revealed before passing, stars are locked for this run — reset to earn stars unaided.'
+  } else if (clampedScore >= 90 && errorCount === 0) {
     summary = 'Strong model! You captured the core concepts, relationships, and diagram rules.'
-  } else if (score >= 70) {
-    summary = 'Solid progress. Review the missing concepts or syntax hints to tighten your model.'
+  } else if (clampedScore >= 70) {
+    summary = 'Solid progress. Review the feedback below to tighten your model.'
   } else {
-    summary = 'Keep building—use the checklist below to add missing domain elements and links.'
+    summary = 'Keep building — check the missing counts and refine your model before resubmitting.'
   }
 
-  const clampedScore = Math.max(0, Math.min(100, score))
   const stars =
-    clampedScore >= 80
+    !assisted && clampedScore >= 80
       ? hintsUsed === 0
         ? 3
         : hintsUsed === 1
@@ -397,6 +413,7 @@ export function evaluateCaseStudy(
   return {
     score: clampedScore,
     stars,
+    assisted,
     conceptResults,
     relationshipResults,
     syntaxWarnings,

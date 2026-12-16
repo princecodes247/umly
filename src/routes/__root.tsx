@@ -50,11 +50,14 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   const routerState = useRouterState()
   const isLandingPage = routerState.location.pathname === '/'
   const isPlayPage = routerState.location.pathname.startsWith('/play')
+  const isCaseStudyWorkspacePage =
+    routerState.location.pathname.startsWith('/case-study/')
   const isStudioPage =
     routerState.location.pathname.startsWith('/studio') ||
     routerState.location.pathname.startsWith('/s/')
 
-  const isFullViewportPage = isPlayPage || isStudioPage
+  const isFullViewportPage =
+    isPlayPage || isStudioPage || isCaseStudyWorkspacePage
 
   return (
     <html lang="en" suppressHydrationWarning>

@@ -5,23 +5,24 @@
   "diagramType": "dfd",
   "difficulty": "Intermediate",
   "domain": "Healthcare",
-  "statement": "Model a clinic billing DFD. A Patient checks in at \"1.0 Register Visit\", which reads patient demographics from \"D1 Patients\" and creates a visit record in \"D2 Visits\". \"2.0 Submit Insurance Claim\" reads from \"D2 Visits\", sends the claim to the Insurer external entity, and stores the claim status in \"D3 Claims\".",
+  "statement": "Model the data flow for a medical clinic's front desk and billing office. When a patient arrives for check-in, the registration workflow looks up their existing demographics on file and saves a new visit record. Later, the billing workflow pulls billable visit records, submits an electronic claim to the insurance company, and archives the resulting claim status.",
   "deliverables": [
-    "Distinguish Data Store reads (Store -> Process) from writes (Process -> Store).",
-    "Avoid illegal direct Entity-to-Store or Store-to-Store flows."
+    "Distinguish data store reads (Store -> Process) from writes (Process -> Store).",
+    "Ensure external parties never read or write data stores directly."
   ],
   "hints": [
-    "1.0 Register Visit receives check-in from Patient, reads D1 Patients, and writes to D2 Visits.",
-    "2.0 Submit Insurance Claim reads D2 Visits, writes to D3 Claims, and transmits to Insurer."
+    "Look for two distinct processes (front-desk check-in vs. insurance billing), two external parties, and three persistent repositories.",
+    "Check arrow direction on the patient demographics store: registration reads from it rather than writing to it, while writing a new visit record.",
+    "Register Visit reads Patients and writes Visits; Submit Claim reads Visits, writes Claims, and sends the claim out to Insurer."
   ],
   "concepts": [
     { "id": "patient", "label": "Patient external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["patient"] },
-    { "id": "insurer", "label": "Insurer external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["insurer", "insurance", "payer"] },
-    { "id": "register", "label": "Register Visit process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["register", "register visit", "check in"] },
-    { "id": "claim-proc", "label": "Submit Insurance Claim process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["submit claim", "insurance claim", "billing", "claim"] },
-    { "id": "patients-ds", "label": "Patients data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["patients", "patient"] },
-    { "id": "visits-ds", "label": "Visits data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["visits", "visit", "encounters"] },
-    { "id": "claims-ds", "label": "Claims data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["claims", "claim"] }
+    { "id": "insurer", "label": "Insurer external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["insurer", "insurance", "insurance company", "health insurer", "insurance provider", "payer"] },
+    { "id": "register", "label": "Register Visit process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["register", "register visit", "registration", "check in", "check-in", "checkin", "intake", "front desk"] },
+    { "id": "claim-proc", "label": "Submit Insurance Claim process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["submit claim", "insurance claim", "billing", "claim", "process claim", "file claim", "bill insurance", "claim submission", "send claim"] },
+    { "id": "patients-ds", "label": "Patients data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["patients", "patient", "demographics", "patient records", "patient profiles"] },
+    { "id": "visits-ds", "label": "Visits data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["visits", "visit", "visit records", "encounters", "appointments"] },
+    { "id": "claims-ds", "label": "Claims data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["claims", "claim", "claim status", "claim records", "billing records"] }
   ],
   "relationships": [
     { "id": "r-pat-reg", "label": "Patient checks in at Register Visit", "fromConceptId": "patient", "toConceptId": "register", "acceptedTypes": ["data_flow"], "directed": true },

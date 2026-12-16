@@ -5,22 +5,22 @@
   "diagramType": "class",
   "difficulty": "Advanced",
   "domain": "Platform Architecture",
-  "statement": "Architect an extensible notification service. NotificationDispatcher dispatches NotificationMessage objects (each tagged with a ChannelType enum) through a NotificationChannel interface. EmailChannel and PushChannel implement NotificationChannel. To ensure reliability, NotificationDispatcher also owns a RetryPolicy configuration object and logs delivery outcomes via a Logger interface.",
+  "statement": "A backend platform needs a unified notification service to deliver outgoing messages to users. Each message carries its body content and is tagged with a fixed category indicating which delivery medium it targets (such as email or mobile push).\n\nProduct teams plan to add SMS, Slack, and webhook delivery in the future without modifying the core dispatching logic. To keep delivery mechanisms swappable, email and push senders must conform to a shared delivery contract that the central dispatcher calls uniformly.\n\nNetwork outages and upstream rate limits occur frequently, so every dispatcher maintains its own dedicated retry policy configuration (such as maximum retry attempts) that is bound strictly to that dispatcher's lifecycle.\n\nWhenever the dispatcher attempts or retries delivery, it records operational outcomes through a swappable logging contract so different environments can plug in console, file, or cloud telemetry backends without changing dispatcher code.",
   "deliverables": [],
   "hints": [
-    "Set classKind to 'interface' for NotificationChannel and Logger, and 'enum' for ChannelType.",
-    "EmailChannel -> NotificationChannel and PushChannel -> NotificationChannel use Realization.",
-    "NotificationDispatcher -> RetryPolicy is Composition because the policy belongs strictly to that dispatcher."
+    "Identify which elements should be interfaces (swappable contracts), which should be a fixed enum, and which object has a strict lifecycle owned by the dispatcher.",
+    "The dispatcher should depend on abstractions for delivery and logging rather than concrete email/push senders.",
+    "Use Realization from EmailChannel and PushChannel to NotificationChannel (interface), Composition from Dispatcher to RetryPolicy, and Dependencies from Dispatcher to NotificationMessage, NotificationChannel, and Logger."
   ],
   "concepts": [
-    { "id": "dispatcher", "label": "NotificationDispatcher class", "acceptedNodeTypes": ["umlClass"], "aliases": ["notificationdispatcher", "dispatcher", "notificationservice"], "minMembers": 1 },
-    { "id": "message", "label": "NotificationMessage class", "acceptedNodeTypes": ["umlClass"], "aliases": ["notificationmessage", "message", "notification"], "minMembers": 1 },
-    { "id": "channel-type", "label": "ChannelType enum", "acceptedNodeTypes": ["umlClass"], "aliases": ["channeltype", "channel type"], "minMembers": 1 },
-    { "id": "channel-if", "label": "NotificationChannel interface", "acceptedNodeTypes": ["umlClass"], "aliases": ["notificationchannel", "channel"], "minMembers": 1 },
-    { "id": "email", "label": "EmailChannel class", "acceptedNodeTypes": ["umlClass"], "aliases": ["emailchannel", "email channel", "emailsender"], "minMembers": 1 },
-    { "id": "push", "label": "PushChannel class", "acceptedNodeTypes": ["umlClass"], "aliases": ["pushchannel", "push channel", "pushsender"], "minMembers": 1 },
-    { "id": "retry", "label": "RetryPolicy class", "acceptedNodeTypes": ["umlClass"], "aliases": ["retrypolicy", "retry policy"], "minMembers": 1 },
-    { "id": "logger", "label": "Logger interface", "acceptedNodeTypes": ["umlClass"], "aliases": ["logger", "log"], "minMembers": 1 }
+    { "id": "dispatcher", "label": "NotificationDispatcher class", "acceptedNodeTypes": ["umlClass"], "aliases": ["notificationdispatcher", "dispatcher", "notificationservice", "notification backend", "message dispatcher", "notification manager"], "minMembers": 1 },
+    { "id": "message", "label": "NotificationMessage class", "acceptedNodeTypes": ["umlClass"], "aliases": ["notificationmessage", "message", "outgoing message", "notification", "payload"], "minMembers": 1 },
+    { "id": "channel-type", "label": "ChannelType enum", "acceptedNodeTypes": ["umlClass"], "aliases": ["channeltype", "channel type", "channel kind", "delivery type", "delivery kind", "channel enum"], "minMembers": 1 },
+    { "id": "channel-if", "label": "NotificationChannel interface", "acceptedNodeTypes": ["umlClass"], "aliases": ["notificationchannel", "channel", "delivery channel", "delivery contract", "sender", "ichannelsender", "notifiers"], "minMembers": 1 },
+    { "id": "email", "label": "EmailChannel class", "acceptedNodeTypes": ["umlClass"], "aliases": ["emailchannel", "email channel", "emailsender", "email sender", "email notifier", "email delivery", "email"], "minMembers": 1 },
+    { "id": "push", "label": "PushChannel class", "acceptedNodeTypes": ["umlClass"], "aliases": ["pushchannel", "push channel", "pushsender", "push sender", "push notifier", "push delivery", "push"], "minMembers": 1 },
+    { "id": "retry", "label": "RetryPolicy class", "acceptedNodeTypes": ["umlClass"], "aliases": ["retrypolicy", "retry policy", "retry", "retry config", "backoff policy"], "minMembers": 1 },
+    { "id": "logger", "label": "Logger interface", "acceptedNodeTypes": ["umlClass"], "aliases": ["logger", "log", "logging", "log service", "audit logger", "ilogger"], "minMembers": 1 }
   ],
   "relationships": [
     { "id": "r-disp-msg", "label": "Dispatcher depends on NotificationMessage", "fromConceptId": "dispatcher", "toConceptId": "message", "acceptedTypes": ["dependency"], "directed": true },

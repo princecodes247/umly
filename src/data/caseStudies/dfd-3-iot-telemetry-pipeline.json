@@ -5,22 +5,22 @@
   "diagramType": "dfd",
   "difficulty": "Advanced",
   "domain": "Energy / IoT",
-  "statement": "Design a Level-1 DFD for a smart-grid monitoring platform. Smart Meter devices stream voltage readings to \"1.0 Ingest Telemetry\", which stores raw readings in \"D1 TimeSeries Logs\" and forwards cleaned readings to \"2.0 Detect Anomalies\". \"2.0 Detect Anomalies\" reads threshold rules from \"D2 Thresholds\", writes detected incidents to \"D3 Incidents\", and dispatches alerts to \"3.0 Notify Operator\", which alerts the Grid Operator.",
+  "statement": "An electric utility operates thousands of field smart meters across regional substations that continuously stream live voltage measurements into a central monitoring platform. The platform's ingestion stage validates and cleans incoming streams, archiving every raw reading into long-term historical telemetry storage while forwarding cleaned measurements downstream for real-time evaluation.\n\nAn anomaly analysis stage consumes the cleaned voltage stream and compares each reading against maintained safety threshold rules on file. Whenever voltage drifts outside safe operating bounds, the analysis stage records a formal incident entry in the utility's incident repository.\n\nFor every detected grid incident, the analysis stage triggers an alerting workflow that formats an urgent notification and dispatches it to the on-call grid operator so field crews can respond before equipment fails.",
   "deliverables": [],
   "hints": [
-    "1.0 Ingest Telemetry writes to D1 TimeSeries Logs and streams cleaned data to 2.0 Detect Anomalies.",
-    "2.0 Detect Anomalies reads D2 Thresholds, writes to D3 Incidents, and triggers 3.0 Notify Operator.",
-    "3.0 Notify Operator sends the final alert to Grid Operator."
+    "Trace the data through three sequential processing stages: ingestion, anomaly analysis, and operator notification.",
+    "There are three data stores in this pipeline — one written by ingestion, one read by analysis, and one written when anomalies occur.",
+    "Smart Meter -> Ingest (writes TimeSeries Logs, forwards to Detect Anomalies); Detect Anomalies (reads Thresholds, writes Incidents, triggers Notify Operator) -> Grid Operator."
   ],
   "concepts": [
-    { "id": "meter", "label": "Smart Meter external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["smart meter", "meter", "sensor", "iot device"] },
-    { "id": "operator", "label": "Grid Operator external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["grid operator", "operator", "engineer", "oncall"] },
-    { "id": "ingest", "label": "Ingest Telemetry process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["ingest", "ingest telemetry", "collect telemetry"] },
-    { "id": "detect", "label": "Detect Anomalies process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["detect", "detect anomalies", "anomaly", "analyze"] },
-    { "id": "notify", "label": "Notify Operator process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["notify", "notify operator", "alert", "dispatch alert"] },
-    { "id": "logs-ds", "label": "TimeSeries Logs data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["timeseries", "time series", "logs", "readings"] },
-    { "id": "thresh-ds", "label": "Thresholds data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["thresholds", "threshold", "rules"] },
-    { "id": "incidents-ds", "label": "Incidents data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["incidents", "incident", "alerts"] }
+    { "id": "meter", "label": "Smart Meter external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["smart meter", "smart meters", "field meter", "meter", "sensor", "iot device"] },
+    { "id": "operator", "label": "Grid Operator external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["grid operator", "on-call operator", "utility operator", "operator", "engineer", "oncall", "dispatcher"] },
+    { "id": "ingest", "label": "Ingest Telemetry process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["ingest", "ingestion", "ingest telemetry", "ingest data", "ingest readings", "collect telemetry", "receive telemetry", "clean readings"] },
+    { "id": "detect", "label": "Detect Anomalies process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["detect", "detect anomalies", "anomaly analysis", "anomaly detection", "anomaly", "analyze", "monitor"] },
+    { "id": "notify", "label": "Notify Operator process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["notify", "notification", "notify operator", "alert", "alerting", "send alert", "dispatch alert"] },
+    { "id": "logs-ds", "label": "TimeSeries Logs data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["timeseries", "time series", "logs", "raw readings", "historical storage", "telemetry logs", "readings", "measurements"] },
+    { "id": "thresh-ds", "label": "Thresholds data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["thresholds", "threshold", "threshold rules", "rules", "limits"] },
+    { "id": "incidents-ds", "label": "Incidents data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["incidents", "incident", "grid incidents", "incident log", "anomalies", "alerts"] }
   ],
   "relationships": [
     { "id": "r-meter-ing", "label": "Smart Meter streams to Ingest Telemetry", "fromConceptId": "meter", "toConceptId": "ingest", "acceptedTypes": ["data_flow"], "directed": true },

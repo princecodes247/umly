@@ -1,0 +1,572 @@
+{
+  "id": "cs-multi-2-hotel-operations",
+  "number": 14,
+  "title": "Hotel Reservation & Operations System",
+  "diagramType": "use_case",
+  "difficulty": "Advanced",
+  "domain": "Travel & Lodging",
+  "statement": "Guests can browse available rooms by date and room category, make reservations for one or more rooms, and cancel existing bookings. Whenever a reservation is made, the system automatically verifies room availability before confirming it. During booking or their stay, guests may optionally request add-on services such as airport pickup or spa access, settle their bill upon checkout, and leave a stay review. Every settled payment contributes to occupancy and revenue reporting.\n\nFront desk receptionists check arriving guests in, assign room keys, update reservation status on departure, and assist walk-in guests with bookings. The system lets receptionists view current occupancy and flag rooms for cleaning as soon as a guest checks out.\n\nHousekeeping staff access the system to view rooms awaiting turnover and update each room's cleaning status from pending to in-progress or ready for the next guest.\n\nThe hotel manager oversees staff records, room categories, seasonal nightly rates, and available add-on services. The manager can add, update, or deactivate staff accounts, adjust room pricing, and generate occupancy and revenue reports to monitor property performance.",
+  "scopeNote": "Model the actors and cohesive functional goals across guest booking, front-desk check-in/out, housekeeping turnover, and hotel administration.",
+  "deliverables": [],
+  "hints": [
+    "Group administrative CRUD work (adding, updating, or deactivating staff; adjusting categories and rates) into cohesive goals rather than separate ovals for each verb.",
+    "Look for one mandatory sub-flow that runs on every reservation (verifying availability) and one optional extension (requesting add-on services), plus a shared booking goal used by both Guest and Receptionist.",
+    "Connect Guest to Browse Rooms, Book Reservation, Make Payment, and Leave Review; Book Reservation —«include»→ Verify Availability; Request Add-on Service —«extend»→ Book Reservation; Receptionist to Book Reservation and Check In / Check Out; Housekeeping to Update Room Cleaning Status; and Manager to Manage Staff, Manage Rooms & Rates, and Generate Revenue Report."
+  ],
+  "concepts": [
+    {
+      "id": "guest",
+      "label": "Guest actor",
+      "acceptedNodeTypes": ["actor"],
+      "aliases": ["guest", "customer", "traveler", "visitor"]
+    },
+    {
+      "id": "receptionist",
+      "label": "Receptionist actor",
+      "acceptedNodeTypes": ["actor"],
+      "aliases": ["receptionist", "front desk", "clerk", "desk staff", "concierge"]
+    },
+    {
+      "id": "housekeeping",
+      "label": "Housekeeping actor",
+      "acceptedNodeTypes": ["actor"],
+      "aliases": ["housekeeping", "housekeeper", "cleaner", "cleaning staff"]
+    },
+    {
+      "id": "manager",
+      "label": "Hotel Manager actor",
+      "acceptedNodeTypes": ["actor"],
+      "aliases": ["manager", "hotel manager", "admin", "supervisor"]
+    },
+    {
+      "id": "browse-rooms",
+      "label": "Browse Rooms use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["browse rooms", "search rooms", "view rooms", "available rooms", "browse"]
+    },
+    {
+      "id": "book-reservation",
+      "label": "Book / Manage Reservation use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["book reservation", "make reservation", "book room", "reservation", "booking", "create booking"]
+    },
+    {
+      "id": "verify-availability",
+      "label": "Verify Room Availability use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["verify availability", "check availability", "room availability", "availability"]
+    },
+    {
+      "id": "addon-service",
+      "label": "Request Add-on Service use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["add-on", "addon", "add on", "service", "request service", "spa", "airport pickup", "room service"]
+    },
+    {
+      "id": "payment",
+      "label": "Make Payment / Settle Bill use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["payment", "make payment", "pay", "settle bill", "pay bill", "billing"]
+    },
+    {
+      "id": "review",
+      "label": "Leave Stay Review use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["review", "stay review", "leave review", "feedback", "rate stay"]
+    },
+    {
+      "id": "checkin-out",
+      "label": "Check In / Check Out Guest use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["check in", "check-in", "checkin", "check out", "check-out", "checkout", "assign room", "room key"]
+    },
+    {
+      "id": "cleaning-status",
+      "label": "Update Room Cleaning Status use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["cleaning", "cleaning status", "update room status", "turnover", "housekeeping status", "clean room"]
+    },
+    {
+      "id": "manage-staff",
+      "label": "Manage Staff use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["manage staff", "staff records", "staff accounts", "staff", "employees"]
+    },
+    {
+      "id": "manage-rooms",
+      "label": "Manage Rooms & Rates use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["manage rooms", "room rates", "room categories", "pricing", "manage services", "rates"]
+    },
+    {
+      "id": "revenue-report",
+      "label": "Generate Occupancy & Revenue Report use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["revenue report", "occupancy report", "report", "reporting", "financial report"]
+    }
+  ],
+  "relationships": [
+    { "id": "r-guest-browse", "label": "Guest associates with Browse Rooms", "fromConceptId": "guest", "toConceptId": "browse-rooms", "acceptedTypes": ["association"], "directed": false },
+    { "id": "r-guest-book", "label": "Guest associates with Book Reservation", "fromConceptId": "guest", "toConceptId": "book-reservation", "acceptedTypes": ["association"], "directed": false },
+    { "id": "r-book-avail", "label": "Book Reservation «include»s Verify Room Availability", "fromConceptId": "book-reservation", "toConceptId": "verify-availability", "acceptedTypes": ["include"], "directed": true },
+    { "id": "r-addon-book", "label": "Request Add-on Service «extend»s Book Reservation", "fromConceptId": "addon-service", "toConceptId": "book-reservation", "acceptedTypes": ["extend"], "directed": true },
+    { "id": "r-guest-pay", "label": "Guest associates with Settle Bill / Payment", "fromConceptId": "guest", "toConceptId": "payment", "acceptedTypes": ["association"], "directed": false },
+    { "id": "r-guest-rev", "label": "Guest associates with Leave Stay Review", "fromConceptId": "guest", "toConceptId": "review", "acceptedTypes": ["association"], "directed": false },
+    { "id": "r-rec-book", "label": "Receptionist associates with Book Reservation", "fromConceptId": "receptionist", "toConceptId": "book-reservation", "acceptedTypes": ["association"], "directed": false },
+    { "id": "r-rec-check", "label": "Receptionist associates with Check In / Check Out", "fromConceptId": "receptionist", "toConceptId": "checkin-out", "acceptedTypes": ["association"], "directed": false },
+    { "id": "r-hk-clean", "label": "Housekeeping associates with Update Room Cleaning Status", "fromConceptId": "housekeeping", "toConceptId": "cleaning-status", "acceptedTypes": ["association"], "directed": false },
+    { "id": "r-mgr-staff", "label": "Manager associates with Manage Staff", "fromConceptId": "manager", "toConceptId": "manage-staff", "acceptedTypes": ["association"], "directed": false },
+    { "id": "r-mgr-rooms", "label": "Manager associates with Manage Rooms & Rates", "fromConceptId": "manager", "toConceptId": "manage-rooms", "acceptedTypes": ["association"], "directed": false },
+    { "id": "r-mgr-report", "label": "Manager associates with Generate Revenue Report", "fromConceptId": "manager", "toConceptId": "revenue-report", "acceptedTypes": ["association"], "directed": false }
+  ],
+  "referenceSolution": {
+    "explanation": "Both Guest and Receptionist initiate Book Reservation, which always «include»s Verify Room Availability and is optionally extended by Request Add-on Service. Receptionists handle Check In / Check Out, Housekeeping updates room cleaning status, and Hotel Manager oversees cohesive Manage Staff, Manage Rooms & Rates, and Occupancy & Revenue Reporting goals.",
+    "nodes": [
+      { "id": "uc-boundary", "type": "boundary", "position": { "x": 220, "y": 0 }, "data": { "label": "System Boundary", "nodeType": "boundary", "boundaryTitle": "Hotel Reservation & Operations", "width": 570, "height": 680 } },
+      { "id": "uc-guest", "type": "actor", "position": { "x": 50, "y": 145 }, "data": { "label": "Guest", "nodeType": "actor", "actorType": "primary" } },
+      { "id": "uc-rec", "type": "actor", "position": { "x": 50, "y": 395 }, "data": { "label": "Receptionist", "nodeType": "actor", "actorType": "primary" } },
+      { "id": "uc-hk", "type": "actor", "position": { "x": 860, "y": 295 }, "data": { "label": "Housekeeping", "nodeType": "actor", "actorType": "primary" } },
+      { "id": "uc-mgr", "type": "actor", "position": { "x": 860, "y": 530 }, "data": { "label": "Hotel Manager", "nodeType": "actor", "actorType": "primary" } },
+      { "id": "uc-browse", "type": "useCase", "position": { "x": 270, "y": 35 }, "data": { "label": "Browse Rooms", "nodeType": "useCase" } },
+      { "id": "uc-book", "type": "useCase", "position": { "x": 270, "y": 135 }, "data": { "label": "Book Reservation", "nodeType": "useCase" } },
+      { "id": "uc-avail", "type": "useCase", "position": { "x": 550, "y": 75 }, "data": { "label": "Verify Room Availability", "nodeType": "useCase" } },
+      { "id": "uc-addon", "type": "useCase", "position": { "x": 550, "y": 185 }, "data": { "label": "Request Add-on Service", "nodeType": "useCase" } },
+      { "id": "uc-pay", "type": "useCase", "position": { "x": 270, "y": 240 }, "data": { "label": "Settle Bill", "nodeType": "useCase" } },
+      { "id": "uc-rev", "type": "useCase", "position": { "x": 270, "y": 335 }, "data": { "label": "Leave Stay Review", "nodeType": "useCase" } },
+      { "id": "uc-check", "type": "useCase", "position": { "x": 270, "y": 435 }, "data": { "label": "Check In / Check Out", "nodeType": "useCase" } },
+      { "id": "uc-clean", "type": "useCase", "position": { "x": 550, "y": 305 }, "data": { "label": "Update Cleaning Status", "nodeType": "useCase" } },
+      { "id": "uc-staff", "type": "useCase", "position": { "x": 550, "y": 430 }, "data": { "label": "Manage Staff", "nodeType": "useCase" } },
+      { "id": "uc-rooms", "type": "useCase", "position": { "x": 550, "y": 515 }, "data": { "label": "Manage Rooms & Rates", "nodeType": "useCase" } },
+      { "id": "uc-report", "type": "useCase", "position": { "x": 550, "y": 595 }, "data": { "label": "Generate Revenue Report", "nodeType": "useCase" } }
+    ],
+    "edges": [
+      { "id": "e1", "source": "uc-guest", "target": "uc-browse", "data": { "relationshipType": "association" } },
+      { "id": "e2", "source": "uc-guest", "target": "uc-book", "data": { "relationshipType": "association" } },
+      { "id": "e3", "source": "uc-book", "target": "uc-avail", "data": { "relationshipType": "include" } },
+      { "id": "e4", "source": "uc-addon", "target": "uc-book", "data": { "relationshipType": "extend" } },
+      { "id": "e5", "source": "uc-guest", "target": "uc-pay", "data": { "relationshipType": "association" } },
+      { "id": "e6", "source": "uc-guest", "target": "uc-rev", "data": { "relationshipType": "association" } },
+      { "id": "e7", "source": "uc-rec", "target": "uc-book", "data": { "relationshipType": "association" } },
+      { "id": "e8", "source": "uc-rec", "target": "uc-check", "data": { "relationshipType": "association" } },
+      { "id": "e9", "source": "uc-hk", "target": "uc-clean", "data": { "relationshipType": "association" } },
+      { "id": "e10", "source": "uc-mgr", "target": "uc-staff", "data": { "relationshipType": "association" } },
+      { "id": "e11", "source": "uc-mgr", "target": "uc-rooms", "data": { "relationshipType": "association" } },
+      { "id": "e12", "source": "uc-mgr", "target": "uc-report", "data": { "relationshipType": "association" } }
+    ]
+  },
+  "diagrams": [
+    {
+      "diagramType": "use_case",
+      "scopeNote": "Model the actors and cohesive functional goals across guest booking, front-desk check-in/out, housekeeping turnover, and hotel administration.",
+      "deliverables": [],
+      "hints": [
+        "Group administrative CRUD work (adding, updating, or deactivating staff; adjusting categories and rates) into cohesive goals rather than separate ovals for each verb.",
+        "Look for one mandatory sub-flow that runs on every reservation (verifying availability) and one optional extension (requesting add-on services), plus a shared booking goal used by both Guest and Receptionist.",
+        "Connect Guest to Browse Rooms, Book Reservation, Make Payment, and Leave Review; Book Reservation —«include»→ Verify Availability; Request Add-on Service —«extend»→ Book Reservation; Receptionist to Book Reservation and Check In / Check Out; Housekeeping to Update Room Cleaning Status; and Manager to Manage Staff, Manage Rooms & Rates, and Generate Revenue Report."
+      ],
+      "concepts": [
+        { "id": "guest", "label": "Guest actor", "acceptedNodeTypes": ["actor"], "aliases": ["guest", "customer", "traveler", "visitor"] },
+        { "id": "receptionist", "label": "Receptionist actor", "acceptedNodeTypes": ["actor"], "aliases": ["receptionist", "front desk", "clerk", "desk staff", "concierge"] },
+        { "id": "housekeeping", "label": "Housekeeping actor", "acceptedNodeTypes": ["actor"], "aliases": ["housekeeping", "housekeeper", "cleaner", "cleaning staff"] },
+        { "id": "manager", "label": "Hotel Manager actor", "acceptedNodeTypes": ["actor"], "aliases": ["manager", "hotel manager", "admin", "supervisor"] },
+        { "id": "browse-rooms", "label": "Browse Rooms use case", "acceptedNodeTypes": ["useCase"], "aliases": ["browse rooms", "search rooms", "view rooms", "available rooms", "browse"] },
+        { "id": "book-reservation", "label": "Book / Manage Reservation use case", "acceptedNodeTypes": ["useCase"], "aliases": ["book reservation", "make reservation", "book room", "reservation", "booking", "create booking"] },
+        { "id": "verify-availability", "label": "Verify Room Availability use case", "acceptedNodeTypes": ["useCase"], "aliases": ["verify availability", "check availability", "room availability", "availability"] },
+        { "id": "addon-service", "label": "Request Add-on Service use case", "acceptedNodeTypes": ["useCase"], "aliases": ["add-on", "addon", "add on", "service", "request service", "spa", "airport pickup", "room service"] },
+        { "id": "payment", "label": "Make Payment / Settle Bill use case", "acceptedNodeTypes": ["useCase"], "aliases": ["payment", "make payment", "pay", "settle bill", "pay bill", "billing"] },
+        { "id": "review", "label": "Leave Stay Review use case", "acceptedNodeTypes": ["useCase"], "aliases": ["review", "stay review", "leave review", "feedback", "rate stay"] },
+        { "id": "checkin-out", "label": "Check In / Check Out Guest use case", "acceptedNodeTypes": ["useCase"], "aliases": ["check in", "check-in", "checkin", "check out", "check-out", "checkout", "assign room", "room key"] },
+        { "id": "cleaning-status", "label": "Update Room Cleaning Status use case", "acceptedNodeTypes": ["useCase"], "aliases": ["cleaning", "cleaning status", "update room status", "turnover", "housekeeping status", "clean room"] },
+        { "id": "manage-staff", "label": "Manage Staff use case", "acceptedNodeTypes": ["useCase"], "aliases": ["manage staff", "staff records", "staff accounts", "staff", "employees"] },
+        { "id": "manage-rooms", "label": "Manage Rooms & Rates use case", "acceptedNodeTypes": ["useCase"], "aliases": ["manage rooms", "room rates", "room categories", "pricing", "manage services", "rates"] },
+        { "id": "revenue-report", "label": "Generate Occupancy & Revenue Report use case", "acceptedNodeTypes": ["useCase"], "aliases": ["revenue report", "occupancy report", "report", "reporting", "financial report"] }
+      ],
+      "relationships": [
+        { "id": "r-guest-browse", "label": "Guest associates with Browse Rooms", "fromConceptId": "guest", "toConceptId": "browse-rooms", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-guest-book", "label": "Guest associates with Book Reservation", "fromConceptId": "guest", "toConceptId": "book-reservation", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-book-avail", "label": "Book Reservation «include»s Verify Room Availability", "fromConceptId": "book-reservation", "toConceptId": "verify-availability", "acceptedTypes": ["include"], "directed": true },
+        { "id": "r-addon-book", "label": "Request Add-on Service «extend»s Book Reservation", "fromConceptId": "addon-service", "toConceptId": "book-reservation", "acceptedTypes": ["extend"], "directed": true },
+        { "id": "r-guest-pay", "label": "Guest associates with Settle Bill / Payment", "fromConceptId": "guest", "toConceptId": "payment", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-guest-rev", "label": "Guest associates with Leave Stay Review", "fromConceptId": "guest", "toConceptId": "review", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-rec-book", "label": "Receptionist associates with Book Reservation", "fromConceptId": "receptionist", "toConceptId": "book-reservation", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-rec-check", "label": "Receptionist associates with Check In / Check Out", "fromConceptId": "receptionist", "toConceptId": "checkin-out", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-hk-clean", "label": "Housekeeping associates with Update Room Cleaning Status", "fromConceptId": "housekeeping", "toConceptId": "cleaning-status", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-mgr-staff", "label": "Manager associates with Manage Staff", "fromConceptId": "manager", "toConceptId": "manage-staff", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-mgr-rooms", "label": "Manager associates with Manage Rooms & Rates", "fromConceptId": "manager", "toConceptId": "manage-rooms", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-mgr-report", "label": "Manager associates with Generate Revenue Report", "fromConceptId": "manager", "toConceptId": "revenue-report", "acceptedTypes": ["association"], "directed": false }
+      ],
+      "referenceSolution": {
+        "explanation": "Both Guest and Receptionist initiate Book Reservation, which always «include»s Verify Room Availability and is optionally extended by Request Add-on Service. Receptionists handle Check In / Check Out, Housekeeping updates room cleaning status, and Hotel Manager oversees cohesive Manage Staff, Manage Rooms & Rates, and Occupancy & Revenue Reporting goals.",
+        "nodes": [
+          { "id": "uc-boundary", "type": "boundary", "position": { "x": 220, "y": 0 }, "data": { "label": "System Boundary", "nodeType": "boundary", "boundaryTitle": "Hotel Reservation & Operations", "width": 570, "height": 680 } },
+          { "id": "uc-guest", "type": "actor", "position": { "x": 50, "y": 145 }, "data": { "label": "Guest", "nodeType": "actor", "actorType": "primary" } },
+          { "id": "uc-rec", "type": "actor", "position": { "x": 50, "y": 395 }, "data": { "label": "Receptionist", "nodeType": "actor", "actorType": "primary" } },
+          { "id": "uc-hk", "type": "actor", "position": { "x": 860, "y": 295 }, "data": { "label": "Housekeeping", "nodeType": "actor", "actorType": "primary" } },
+          { "id": "uc-mgr", "type": "actor", "position": { "x": 860, "y": 530 }, "data": { "label": "Hotel Manager", "nodeType": "actor", "actorType": "primary" } },
+          { "id": "uc-browse", "type": "useCase", "position": { "x": 270, "y": 35 }, "data": { "label": "Browse Rooms", "nodeType": "useCase" } },
+          { "id": "uc-book", "type": "useCase", "position": { "x": 270, "y": 135 }, "data": { "label": "Book Reservation", "nodeType": "useCase" } },
+          { "id": "uc-avail", "type": "useCase", "position": { "x": 550, "y": 75 }, "data": { "label": "Verify Room Availability", "nodeType": "useCase" } },
+          { "id": "uc-addon", "type": "useCase", "position": { "x": 550, "y": 185 }, "data": { "label": "Request Add-on Service", "nodeType": "useCase" } },
+          { "id": "uc-pay", "type": "useCase", "position": { "x": 270, "y": 240 }, "data": { "label": "Settle Bill", "nodeType": "useCase" } },
+          { "id": "uc-rev", "type": "useCase", "position": { "x": 270, "y": 335 }, "data": { "label": "Leave Stay Review", "nodeType": "useCase" } },
+          { "id": "uc-check", "type": "useCase", "position": { "x": 270, "y": 435 }, "data": { "label": "Check In / Check Out", "nodeType": "useCase" } },
+          { "id": "uc-clean", "type": "useCase", "position": { "x": 550, "y": 305 }, "data": { "label": "Update Cleaning Status", "nodeType": "useCase" } },
+          { "id": "uc-staff", "type": "useCase", "position": { "x": 550, "y": 430 }, "data": { "label": "Manage Staff", "nodeType": "useCase" } },
+          { "id": "uc-rooms", "type": "useCase", "position": { "x": 550, "y": 515 }, "data": { "label": "Manage Rooms & Rates", "nodeType": "useCase" } },
+          { "id": "uc-report", "type": "useCase", "position": { "x": 550, "y": 595 }, "data": { "label": "Generate Revenue Report", "nodeType": "useCase" } }
+        ],
+        "edges": [
+          { "id": "e1", "source": "uc-guest", "target": "uc-browse", "data": { "relationshipType": "association" } },
+          { "id": "e2", "source": "uc-guest", "target": "uc-book", "data": { "relationshipType": "association" } },
+          { "id": "e3", "source": "uc-book", "target": "uc-avail", "data": { "relationshipType": "include" } },
+          { "id": "e4", "source": "uc-addon", "target": "uc-book", "data": { "relationshipType": "extend" } },
+          { "id": "e5", "source": "uc-guest", "target": "uc-pay", "data": { "relationshipType": "association" } },
+          { "id": "e6", "source": "uc-guest", "target": "uc-rev", "data": { "relationshipType": "association" } },
+          { "id": "e7", "source": "uc-rec", "target": "uc-book", "data": { "relationshipType": "association" } },
+          { "id": "e8", "source": "uc-rec", "target": "uc-check", "data": { "relationshipType": "association" } },
+          { "id": "e9", "source": "uc-hk", "target": "uc-clean", "data": { "relationshipType": "association" } },
+          { "id": "e10", "source": "uc-mgr", "target": "uc-staff", "data": { "relationshipType": "association" } },
+          { "id": "e11", "source": "uc-mgr", "target": "uc-rooms", "data": { "relationshipType": "association" } },
+          { "id": "e12", "source": "uc-mgr", "target": "uc-report", "data": { "relationshipType": "association" } }
+        ]
+      }
+    },
+    {
+      "diagramType": "er",
+      "statement": "A hotel requires a database to manage its daily operations, covering three main areas: Reservations, Billing & Reviews, and Property Records.\n\nReservations: Guests can book reservations covering one or more rooms and optionally attach multiple add-on services (such as breakfast, spa access, or airport transfer) to their stay. Receptionists track check-in and check-out status, while housekeeping staff update room cleaning status between stays.\n\nBilling & Reviews: The hotel records guest payments, including payment method, amount, and transaction timestamps, along with post-stay guest reviews and ratings. The manager uses reservation and payment records to produce occupancy and revenue reports.\n\nProperty Records: The hotel maintains records for staff across roles, individual physical rooms grouped under room categories with nightly rates, and the catalog of available add-on services. The manager is responsible for maintaining staff records, room rates, and service offerings.",
+      "scopeNote": "Design a normalized relational schema covering Reservations, Billing & Reviews, and Property Records — separating room categories from physical rooms and resolving both many-to-many links.",
+      "deliverables": [],
+      "hints": [
+        "Normalize two many-to-many links with join tables (Reservation ↔ Room for multi-room stays, and Reservation ↔ Service for add-on charges), and separate RoomType from individual Room records.",
+        "Keep staff roles unified in one Staff table (with a role column), and treat occupancy and revenue reports as derived from Reservation and Payment records.",
+        "Link Guest (1:N) Reservation; Reservation (1:N) ReservationRoom (N:1) Room (N:1) RoomType; Reservation (1:N) ReservationService (N:1) Service; Reservation (1:0..1) Payment; Guest (1:N) Review; and Staff (1:N) Reservation."
+      ],
+      "concepts": [
+        { "id": "guest", "label": "Guest entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["guest", "guests", "customer", "traveler"], "minMembers": 2 },
+        { "id": "reservation", "label": "Reservation entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["reservation", "reservations", "booking", "bookings", "stay"], "minMembers": 2 },
+        { "id": "res-room", "label": "ReservationRoom join entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["reservation room", "reservation_room", "reservationroom", "booking room", "booking_room", "booked room", "room assignment"], "minMembers": 2 },
+        { "id": "room", "label": "Room entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["room", "rooms"], "minMembers": 2 },
+        { "id": "room-type", "label": "RoomType / Category entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["room type", "room_type", "roomtype", "room category", "room_category", "category", "rate plan"], "minMembers": 2 },
+        { "id": "res-service", "label": "ReservationService join entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["reservation service", "reservation_service", "reservationservice", "service order", "booking service", "service charge", "addon order"], "minMembers": 2 },
+        { "id": "service", "label": "Service / Add-on catalog entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["service", "services", "addon", "add-on", "addon service", "amenity", "amenities"], "minMembers": 2 },
+        { "id": "payment", "label": "Payment entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["payment", "payments", "transaction", "invoice", "bill"], "minMembers": 2 },
+        { "id": "review", "label": "Review entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["review", "reviews", "feedback", "rating"], "minMembers": 2 },
+        { "id": "staff", "label": "Staff entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["staff", "employee", "employees", "staff member"], "minMembers": 2 }
+      ],
+      "relationships": [
+        { "id": "er-guest-res", "label": "Guest linked to Reservation", "fromConceptId": "guest", "toConceptId": "reservation", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-res-rroom", "label": "Reservation linked to ReservationRoom", "fromConceptId": "reservation", "toConceptId": "res-room", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-room-rroom", "label": "Room linked to ReservationRoom", "fromConceptId": "room", "toConceptId": "res-room", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-type-room", "label": "RoomType linked to Room", "fromConceptId": "room-type", "toConceptId": "room", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-res-rsvc", "label": "Reservation linked to ReservationService", "fromConceptId": "reservation", "toConceptId": "res-service", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-svc-rsvc", "label": "Service linked to ReservationService", "fromConceptId": "service", "toConceptId": "res-service", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-res-pay", "label": "Reservation linked to Payment", "fromConceptId": "reservation", "toConceptId": "payment", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-guest-rev", "label": "Guest linked to Review", "fromConceptId": "guest", "toConceptId": "review", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-staff-res", "label": "Staff linked to Reservation", "fromConceptId": "staff", "toConceptId": "reservation", "acceptedTypes": ["er"], "directed": false }
+      ],
+      "referenceSolution": {
+        "explanation": "RoomType normalizes shared nightly rates away from individual physical Rooms (which track room_number and cleaning_status). Two join tables normalize multi-room stays (ReservationRoom) and optional stay charges (ReservationService). Staff stays unified via a role column, while occupancy and revenue reports are queried from Reservation and Payment records.",
+        "nodes": [
+          {
+            "id": "er-guest",
+            "type": "erEntity",
+            "position": { "x": 30, "y": 40 },
+            "data": {
+              "label": "Guest",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "guest_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "full_name", "dataType": "varchar(120)" },
+                { "id": "a3", "name": "email", "dataType": "varchar(180)" }
+              ]
+            }
+          },
+          {
+            "id": "er-res",
+            "type": "erEntity",
+            "position": { "x": 320, "y": 40 },
+            "data": {
+              "label": "Reservation",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "reservation_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "guest_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a3", "name": "staff_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a4", "name": "check_in_date", "dataType": "date" },
+                { "id": "a5", "name": "check_out_date", "dataType": "date" },
+                { "id": "a6", "name": "status", "dataType": "varchar(24)" }
+              ]
+            }
+          },
+          {
+            "id": "er-rroom",
+            "type": "erEntity",
+            "position": { "x": 630, "y": 40 },
+            "data": {
+              "label": "ReservationRoom",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "reservation_id", "dataType": "uuid", "isPrimaryKey": true, "isForeignKey": true },
+                { "id": "a2", "name": "room_id", "dataType": "uuid", "isPrimaryKey": true, "isForeignKey": true },
+                { "id": "a3", "name": "nightly_rate", "dataType": "decimal(10,2)" }
+              ]
+            }
+          },
+          {
+            "id": "er-room",
+            "type": "erEntity",
+            "position": { "x": 930, "y": 40 },
+            "data": {
+              "label": "Room",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "room_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "room_type_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a3", "name": "room_number", "dataType": "varchar(16)" },
+                { "id": "a4", "name": "cleaning_status", "dataType": "varchar(24)" }
+              ]
+            }
+          },
+          {
+            "id": "er-rtype",
+            "type": "erEntity",
+            "position": { "x": 930, "y": 300 },
+            "data": {
+              "label": "RoomType",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "room_type_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "name", "dataType": "varchar(64)" },
+                { "id": "a3", "name": "base_rate", "dataType": "decimal(10,2)" },
+                { "id": "a4", "name": "capacity", "dataType": "int" }
+              ]
+            }
+          },
+          {
+            "id": "er-rsvc",
+            "type": "erEntity",
+            "position": { "x": 630, "y": 290 },
+            "data": {
+              "label": "ReservationService",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "res_service_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "reservation_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a3", "name": "service_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a4", "name": "quantity", "dataType": "int" },
+                { "id": "a5", "name": "charged_price", "dataType": "decimal(10,2)" }
+              ]
+            }
+          },
+          {
+            "id": "er-svc",
+            "type": "erEntity",
+            "position": { "x": 630, "y": 530 },
+            "data": {
+              "label": "Service",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "service_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "name", "dataType": "varchar(100)" },
+                { "id": "a3", "name": "unit_price", "dataType": "decimal(10,2)" }
+              ]
+            }
+          },
+          {
+            "id": "er-rev",
+            "type": "erEntity",
+            "position": { "x": 30, "y": 310 },
+            "data": {
+              "label": "Review",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "review_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "guest_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a3", "name": "rating", "dataType": "int" },
+                { "id": "a4", "name": "comment", "dataType": "text" }
+              ]
+            }
+          },
+          {
+            "id": "er-pay",
+            "type": "erEntity",
+            "position": { "x": 320, "y": 340 },
+            "data": {
+              "label": "Payment",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "payment_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "reservation_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a3", "name": "amount", "dataType": "decimal(10,2)" },
+                { "id": "a4", "name": "method", "dataType": "varchar(24)" },
+                { "id": "a5", "name": "paid_at", "dataType": "timestamp" }
+              ]
+            }
+          },
+          {
+            "id": "er-staff",
+            "type": "erEntity",
+            "position": { "x": 320, "y": 540 },
+            "data": {
+              "label": "Staff",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "staff_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "full_name", "dataType": "varchar(120)" },
+                { "id": "a3", "name": "role", "dataType": "varchar(32)" }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          { "id": "e1", "source": "er-guest", "target": "er-res", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+          { "id": "e2", "source": "er-res", "target": "er-rroom", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "one_or_many" } },
+          { "id": "e3", "source": "er-room", "target": "er-rroom", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+          { "id": "e4", "source": "er-rtype", "target": "er-room", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "one_or_many" } },
+          { "id": "e5", "source": "er-res", "target": "er-rsvc", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+          { "id": "e6", "source": "er-svc", "target": "er-rsvc", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+          { "id": "e7", "source": "er-res", "target": "er-pay", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_one" } },
+          { "id": "e8", "source": "er-guest", "target": "er-rev", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+          { "id": "e9", "source": "er-staff", "target": "er-res", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } }
+        ]
+      }
+    },
+    {
+      "diagramType": "class",
+      "statement": "A hotel requires an object-oriented model to manage its daily operations, covering three main areas: Reservations, Billing & Reviews, and Property Records.\n\nReservations: Guests can book reservations covering one or more rooms and optionally attach multiple add-on services (such as breakfast, spa access, or airport transfer) to their stay. Receptionists track check-in and check-out status, while housekeeping staff update room cleaning status between stays.\n\nBilling & Reviews: The hotel records guest payments, including payment method, amount, and transaction timestamps, along with post-stay guest reviews and ratings. The manager uses reservation and payment records to produce occupancy and revenue reports.\n\nProperty Records: The hotel maintains records for staff across roles, individual physical rooms grouped under room categories with nightly rates, and the catalog of available add-on services. The manager is responsible for maintaining staff records, room rates, and service offerings.",
+      "scopeNote": "Model the classes and relationships across Reservations, Billing & Reviews, and Property Records — including the staff hierarchy, room categories, stay service charges, payments, and reviews.",
+      "deliverables": [],
+      "hints": [
+        "Factor Receptionist, Housekeeper, and Manager under a shared Staff base class, and separate reusable RoomType definitions from individual Room instances.",
+        "Model Reservation -> ServiceCharge as Composition (stay charges belong strictly to one reservation), while Reservation references Rooms (which outlive any booking).",
+        "Inherit Receptionist, Housekeeper, and Manager from abstract Staff; associate Guest with Reservation and Review; link Reservation to Room and Payment, Room to RoomType, and compose ServiceCharge inside Reservation referencing AddonService."
+      ],
+      "concepts": [
+        { "id": "staff", "label": "Staff base class", "acceptedNodeTypes": ["umlClass"], "aliases": ["staff", "employee", "staffmember", "staff member"], "minMembers": 1 },
+        { "id": "receptionist", "label": "Receptionist class", "acceptedNodeTypes": ["umlClass"], "aliases": ["receptionist", "frontdesk", "clerk"], "minMembers": 1 },
+        { "id": "housekeeper", "label": "Housekeeper class", "acceptedNodeTypes": ["umlClass"], "aliases": ["housekeeper", "housekeeping", "cleaner"], "minMembers": 1 },
+        { "id": "manager", "label": "Manager class", "acceptedNodeTypes": ["umlClass"], "aliases": ["manager", "hotelmanager", "hotel manager"], "minMembers": 1 },
+        { "id": "guest", "label": "Guest class", "acceptedNodeTypes": ["umlClass"], "aliases": ["guest", "customer", "traveler"], "minMembers": 1 },
+        { "id": "reservation", "label": "Reservation class", "acceptedNodeTypes": ["umlClass"], "aliases": ["reservation", "booking", "stay"], "minMembers": 1 },
+        { "id": "room", "label": "Room class", "acceptedNodeTypes": ["umlClass"], "aliases": ["room"], "minMembers": 1 },
+        { "id": "room-type", "label": "RoomType class", "acceptedNodeTypes": ["umlClass"], "aliases": ["roomtype", "room type", "roomcategory", "room category", "category"], "minMembers": 1 },
+        { "id": "service-charge", "label": "ServiceCharge / ReservationService class", "acceptedNodeTypes": ["umlClass"], "aliases": ["servicecharge", "service charge", "reservationservice", "reservation service", "serviceorder", "staycharge", "bookingitem"], "minMembers": 1 },
+        { "id": "service", "label": "AddonService class", "acceptedNodeTypes": ["umlClass"], "aliases": ["addonservice", "addon service", "service", "amenity", "addon"], "minMembers": 1 },
+        { "id": "payment", "label": "Payment class", "acceptedNodeTypes": ["umlClass"], "aliases": ["payment", "transaction", "invoice", "bill"], "minMembers": 1 },
+        { "id": "review", "label": "Review class", "acceptedNodeTypes": ["umlClass"], "aliases": ["review", "feedback", "rating"], "minMembers": 1 }
+      ],
+      "relationships": [
+        { "id": "c-rec-staff", "label": "Receptionist generalizes Staff", "fromConceptId": "receptionist", "toConceptId": "staff", "acceptedTypes": ["generalization"], "directed": true },
+        { "id": "c-hk-staff", "label": "Housekeeper generalizes Staff", "fromConceptId": "housekeeper", "toConceptId": "staff", "acceptedTypes": ["generalization"], "directed": true },
+        { "id": "c-mgr-staff", "label": "Manager generalizes Staff", "fromConceptId": "manager", "toConceptId": "staff", "acceptedTypes": ["generalization"], "directed": true },
+        { "id": "c-guest-res", "label": "Guest associates with Reservation", "fromConceptId": "guest", "toConceptId": "reservation", "acceptedTypes": ["association"], "directed": false },
+        { "id": "c-guest-rev", "label": "Guest associates with Review", "fromConceptId": "guest", "toConceptId": "review", "acceptedTypes": ["association"], "directed": false },
+        { "id": "c-res-room", "label": "Reservation associates with / aggregates Room", "fromConceptId": "reservation", "toConceptId": "room", "acceptedTypes": ["association", "aggregation"], "directed": false },
+        { "id": "c-room-type", "label": "Room associates with RoomType", "fromConceptId": "room", "toConceptId": "room-type", "acceptedTypes": ["association"], "directed": false },
+        { "id": "c-res-charge", "label": "Reservation composes ServiceCharge", "fromConceptId": "reservation", "toConceptId": "service-charge", "acceptedTypes": ["composition"], "directed": true },
+        { "id": "c-charge-svc", "label": "ServiceCharge associates with AddonService", "fromConceptId": "service-charge", "toConceptId": "service", "acceptedTypes": ["association"], "directed": false },
+        { "id": "c-res-pay", "label": "Reservation associates with Payment", "fromConceptId": "reservation", "toConceptId": "payment", "acceptedTypes": ["association"], "directed": false }
+      ],
+      "referenceSolution": {
+        "explanation": "Receptionist, Housekeeper, and Manager specialize the abstract Staff class. Guest links to Reservation and Review; Reservation references Rooms (each typed by a shared RoomType), links to Payment, and strictly composes ServiceCharges referencing AddonService catalog entries.",
+        "nodes": [
+          { "id": "c-staff", "type": "umlClass", "position": { "x": 300, "y": 20 }, "data": { "label": "Staff", "nodeType": "umlClass", "classKind": "abstract", "classAttributes": [{ "id": "a1", "visibility": "#", "name": "staffId", "type": "string" }, { "id": "a2", "visibility": "#", "name": "name", "type": "string" }], "classMethods": [] } },
+          { "id": "c-rec", "type": "umlClass", "position": { "x": 40, "y": 195 }, "data": { "label": "Receptionist", "nodeType": "umlClass", "classKind": "class", "classAttributes": [], "classMethods": [{ "id": "m1", "visibility": "+", "name": "checkIn", "params": "res: Reservation", "returnType": "void" }] } },
+          { "id": "c-hk", "type": "umlClass", "position": { "x": 300, "y": 195 }, "data": { "label": "Housekeeper", "nodeType": "umlClass", "classKind": "class", "classAttributes": [], "classMethods": [{ "id": "m1", "visibility": "+", "name": "updateCleaningStatus", "params": "room: Room", "returnType": "void" }] } },
+          { "id": "c-mgr", "type": "umlClass", "position": { "x": 580, "y": 195 }, "data": { "label": "Manager", "nodeType": "umlClass", "classKind": "class", "classAttributes": [], "classMethods": [{ "id": "m1", "visibility": "+", "name": "generateRevenueReport", "params": "", "returnType": "Report" }] } },
+          { "id": "c-guest", "type": "umlClass", "position": { "x": 40, "y": 395 }, "data": { "label": "Guest", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "name", "type": "string" }, { "id": "a2", "visibility": "-", "name": "email", "type": "string" }], "classMethods": [] } },
+          { "id": "c-rev", "type": "umlClass", "position": { "x": 40, "y": 595 }, "data": { "label": "Review", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "rating", "type": "number" }, { "id": "a2", "visibility": "-", "name": "comment", "type": "string" }], "classMethods": [] } },
+          { "id": "c-res", "type": "umlClass", "position": { "x": 300, "y": 395 }, "data": { "label": "Reservation", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "checkInDate", "type": "Date" }, { "id": "a2", "visibility": "-", "name": "status", "type": "string" }], "classMethods": [{ "id": "m1", "visibility": "+", "name": "cancel", "params": "", "returnType": "void" }] } },
+          { "id": "c-pay", "type": "umlClass", "position": { "x": 300, "y": 595 }, "data": { "label": "Payment", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "amount", "type": "number" }, { "id": "a2", "visibility": "-", "name": "method", "type": "string" }], "classMethods": [] } },
+          { "id": "c-room", "type": "umlClass", "position": { "x": 580, "y": 395 }, "data": { "label": "Room", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "roomNumber", "type": "string" }, { "id": "a2", "visibility": "-", "name": "cleaningStatus", "type": "string" }], "classMethods": [] } },
+          { "id": "c-rtype", "type": "umlClass", "position": { "x": 850, "y": 395 }, "data": { "label": "RoomType", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "name", "type": "string" }, { "id": "a2", "visibility": "-", "name": "nightlyRate", "type": "number" }], "classMethods": [] } },
+          { "id": "c-charge", "type": "umlClass", "position": { "x": 580, "y": 595 }, "data": { "label": "ServiceCharge", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "quantity", "type": "number" }, { "id": "a2", "visibility": "-", "name": "total", "type": "number" }], "classMethods": [] } },
+          { "id": "c-svc", "type": "umlClass", "position": { "x": 850, "y": 595 }, "data": { "label": "AddonService", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "name", "type": "string" }, { "id": "a2", "visibility": "-", "name": "price", "type": "number" }], "classMethods": [] } }
+        ],
+        "edges": [
+          { "id": "e1", "source": "c-rec", "target": "c-staff", "data": { "relationshipType": "generalization" } },
+          { "id": "e2", "source": "c-hk", "target": "c-staff", "data": { "relationshipType": "generalization" } },
+          { "id": "e3", "source": "c-mgr", "target": "c-staff", "data": { "relationshipType": "generalization" } },
+          { "id": "e4", "source": "c-guest", "target": "c-res", "data": { "relationshipType": "association" } },
+          { "id": "e5", "source": "c-guest", "target": "c-rev", "data": { "relationshipType": "association" } },
+          { "id": "e6", "source": "c-res", "target": "c-room", "data": { "relationshipType": "association" } },
+          { "id": "e7", "source": "c-room", "target": "c-rtype", "data": { "relationshipType": "association" } },
+          { "id": "e8", "source": "c-res", "target": "c-charge", "data": { "relationshipType": "composition" } },
+          { "id": "e9", "source": "c-charge", "target": "c-svc", "data": { "relationshipType": "association" } },
+          { "id": "e10", "source": "c-res", "target": "c-pay", "data": { "relationshipType": "association" } }
+        ]
+      }
+    },
+    {
+      "diagramType": "dfd",
+      "scopeNote": "Trace how room bookings, check-in/out updates, housekeeping statuses, payments, revenue reports, and rate/staff updates move between roles, processes, and data stores.",
+      "deliverables": [],
+      "hints": [
+        "Identify the four external roles (Guest, Receptionist, Housekeeping, Manager) and group work into four core processes: Reservations, Front Desk & Housekeeping, Billing & Reporting, and Property Administration.",
+        "Route all persistent reads and writes through data stores (Rooms & Rates, Reservations, Payments, Staff & Services) — never connect stores or external entities directly.",
+        "Guest -> Process Reservation (reads Rooms, writes Reservations); Receptionist & Housekeeping interact with Check-In & Housekeeping via Rooms & Reservations; Guest -> Billing & Reporting (writes Payments, sends Reports to Manager); Manager -> Manage Property (updates Rooms & Staff/Services)."
+      ],
+      "concepts": [
+        { "id": "guest", "label": "Guest external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["guest", "customer", "traveler"] },
+        { "id": "receptionist", "label": "Receptionist external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["receptionist", "front desk", "clerk"] },
+        { "id": "housekeeping", "label": "Housekeeping external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["housekeeping", "housekeeper", "cleaning staff"] },
+        { "id": "manager", "label": "Hotel Manager external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["manager", "hotel manager"] },
+        { "id": "booking-proc", "label": "Manage Reservations process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["reservation", "book", "booking", "process reservation", "manage reservation"] },
+        { "id": "stay-proc", "label": "Front Desk & Housekeeping process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["check in", "front desk", "housekeeping", "cleaning", "turnover", "room status", "stay"] },
+        { "id": "billing-proc", "label": "Billing & Reporting process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["billing", "payment", "process payment", "report", "revenue", "checkout"] },
+        { "id": "admin-proc", "label": "Manage Property process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["property", "manage", "rates", "admin", "staff management", "catalog"] },
+        { "id": "rooms-ds", "label": "Rooms & Rates data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["rooms", "room", "rates", "room catalog", "inventory"] },
+        { "id": "reservations-ds", "label": "Reservations data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["reservations", "reservation", "bookings", "stays"] },
+        { "id": "payments-ds", "label": "Payments data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["payments", "payment", "billing", "transactions", "revenue"] },
+        { "id": "staff-ds", "label": "Staff & Services data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["staff", "services", "employees", "addons", "records"] }
+      ],
+      "relationships": [
+        { "id": "d-guest-book", "label": "Guest sends booking request to Manage Reservations", "fromConceptId": "guest", "toConceptId": "booking-proc", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-rooms-book", "label": "Rooms store feeds Manage Reservations", "fromConceptId": "rooms-ds", "toConceptId": "booking-proc", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-book-res", "label": "Manage Reservations writes to Reservations store", "fromConceptId": "booking-proc", "toConceptId": "reservations-ds", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-rec-stay", "label": "Receptionist interacts with Front Desk & Housekeeping", "fromConceptId": "receptionist", "toConceptId": "stay-proc", "acceptedTypes": ["data_flow"], "directed": false },
+        { "id": "d-hk-stay", "label": "Housekeeping interacts with Front Desk & Housekeeping", "fromConceptId": "housekeeping", "toConceptId": "stay-proc", "acceptedTypes": ["data_flow"], "directed": false },
+        { "id": "d-stay-rooms", "label": "Front Desk & Housekeeping updates Rooms store", "fromConceptId": "stay-proc", "toConceptId": "rooms-ds", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-stay-res", "label": "Front Desk & Housekeeping updates Reservations store", "fromConceptId": "stay-proc", "toConceptId": "reservations-ds", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-guest-bill", "label": "Guest sends payment to Billing & Reporting", "fromConceptId": "guest", "toConceptId": "billing-proc", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-bill-pay", "label": "Billing & Reporting writes to Payments store", "fromConceptId": "billing-proc", "toConceptId": "payments-ds", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-bill-mgr", "label": "Billing & Reporting sends reports to Manager", "fromConceptId": "billing-proc", "toConceptId": "manager", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-mgr-adm", "label": "Manager sends updates to Manage Property", "fromConceptId": "manager", "toConceptId": "admin-proc", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-adm-staff", "label": "Manage Property updates Staff & Services store", "fromConceptId": "admin-proc", "toConceptId": "staff-ds", "acceptedTypes": ["data_flow"], "directed": true }
+      ],
+      "referenceSolution": {
+        "explanation": "Four processes separate booking (1.0), front-desk check-in/out & housekeeping turnover (2.0), billing & revenue reporting (3.0), and property administration (4.0), routing every read and write through D1 Rooms & Rates, D2 Reservations, D3 Payments, and D4 Staff & Services.",
+        "nodes": [
+          { "id": "d-guest", "type": "dfdExternalEntity", "position": { "x": 40, "y": 140 }, "data": { "label": "Guest", "nodeType": "dfdExternalEntity" } },
+          { "id": "d-rec", "type": "dfdExternalEntity", "position": { "x": 40, "y": 350 }, "data": { "label": "Receptionist", "nodeType": "dfdExternalEntity" } },
+          { "id": "d-p1", "type": "dfdProcess", "position": { "x": 310, "y": 80 }, "data": { "label": "Manage Reservations", "nodeType": "dfdProcess", "processNumber": "1.0" } },
+          { "id": "d-p2", "type": "dfdProcess", "position": { "x": 310, "y": 310 }, "data": { "label": "Front Desk & Housekeeping", "nodeType": "dfdProcess", "processNumber": "2.0" } },
+          { "id": "d-p3", "type": "dfdProcess", "position": { "x": 310, "y": 520 }, "data": { "label": "Billing & Reporting", "nodeType": "dfdProcess", "processNumber": "3.0" } },
+          { "id": "d-rooms", "type": "dfdDataStore", "position": { "x": 610, "y": 20 }, "data": { "label": "Rooms & Rates", "nodeType": "dfdDataStore", "dataStoreId": "D1" } },
+          { "id": "d-res", "type": "dfdDataStore", "position": { "x": 610, "y": 200 }, "data": { "label": "Reservations", "nodeType": "dfdDataStore", "dataStoreId": "D2" } },
+          { "id": "d-hk", "type": "dfdExternalEntity", "position": { "x": 630, "y": 350 }, "data": { "label": "Housekeeping", "nodeType": "dfdExternalEntity" } },
+          { "id": "d-pay", "type": "dfdDataStore", "position": { "x": 610, "y": 520 }, "data": { "label": "Payments", "nodeType": "dfdDataStore", "dataStoreId": "D3" } },
+          { "id": "d-mgr", "type": "dfdExternalEntity", "position": { "x": 920, "y": 420 }, "data": { "label": "Hotel Manager", "nodeType": "dfdExternalEntity" } },
+          { "id": "d-p4", "type": "dfdProcess", "position": { "x": 900, "y": 140 }, "data": { "label": "Manage Property", "nodeType": "dfdProcess", "processNumber": "4.0" } },
+          { "id": "d-staff", "type": "dfdDataStore", "position": { "x": 900, "y": 10 }, "data": { "label": "Staff & Services", "nodeType": "dfdDataStore", "dataStoreId": "D4" } }
+        ],
+        "edges": [
+          { "id": "e1", "source": "d-guest", "target": "d-p1", "data": { "relationshipType": "data_flow", "label": "Booking Request" } },
+          { "id": "e2", "source": "d-rooms", "target": "d-p1", "data": { "relationshipType": "data_flow", "label": "Room Availability" } },
+          { "id": "e3", "source": "d-p1", "target": "d-res", "data": { "relationshipType": "data_flow", "label": "Confirmed Booking" } },
+          { "id": "e4", "source": "d-p1", "target": "d-guest", "data": { "relationshipType": "data_flow", "label": "Booking Confirmation" } },
+          { "id": "e5", "source": "d-rec", "target": "d-p2", "data": { "relationshipType": "data_flow", "label": "Check-In / Out" } },
+          { "id": "e6", "source": "d-hk", "target": "d-p2", "data": { "relationshipType": "data_flow", "label": "Cleaning Status" } },
+          { "id": "e7", "source": "d-p2", "target": "d-rooms", "data": { "relationshipType": "data_flow", "label": "Room Status Update" } },
+          { "id": "e8", "source": "d-p2", "target": "d-res", "data": { "relationshipType": "data_flow", "label": "Stay Status" } },
+          { "id": "e9", "source": "d-guest", "target": "d-p3", "data": { "relationshipType": "data_flow", "label": "Payment" } },
+          { "id": "e10", "source": "d-p3", "target": "d-pay", "data": { "relationshipType": "data_flow", "label": "Payment Record" } },
+          { "id": "e11", "source": "d-p3", "target": "d-mgr", "data": { "relationshipType": "data_flow", "label": "Occupancy & Revenue Report" } },
+          { "id": "e12", "source": "d-mgr", "target": "d-p4", "data": { "relationshipType": "data_flow", "label": "Rates & Staff Changes" } },
+          { "id": "e13", "source": "d-p4", "target": "d-staff", "data": { "relationshipType": "data_flow", "label": "Staff & Service Updates" } },
+          { "id": "e14", "source": "d-p4", "target": "d-rooms", "data": { "relationshipType": "data_flow", "label": "Updated Room Rates" } }
+        ]
+      }
+    }
+  ]
+}

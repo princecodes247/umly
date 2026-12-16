@@ -9,6 +9,11 @@ import {
   Table as TableIcon,
 } from 'lucide-react'
 import { CASE_STUDIES } from '../data/caseStudies'
+import {
+  getCaseStudyCompletionSummary,
+  getCaseStudyDiagramTypes,
+  isMultiDiagramCaseStudy,
+} from '../lib/caseStudyHelpers'
 import { getAllCaseStudyProgress } from '../lib/caseStudyStorage'
 import type { PuzzleDiagramType } from '../types/game'
 import type { CaseStudy, CaseStudyProgress } from '../types/caseStudy'
@@ -39,12 +44,23 @@ function CaseStudiesPage() {
     setProgress(getAllCaseStudyProgress())
   }, [])
 
-  const completedCount = Object.values(progress).filter((p) => p.completed).length
+  const completedCount = useMemo(
+    () =>
+      CASE_STUDIES.filter(
+        (cs) => getCaseStudyCompletionSummary(cs, progress).isFullyCompleted
+      ).length,
+    [progress]
+  )
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     return CASE_STUDIES.filter((cs) => {
-      if (selectedType !== 'all' && cs.diagramType !== selectedType) return false
+      if (
+        selectedType !== 'all' &&
+        !getCaseStudyDiagramTypes(cs).includes(selectedType)
+      ) {
+        return false
+      }
       if (selectedDifficulty !== 'all' && cs.difficulty !== selectedDifficulty)
         return false
       if (
@@ -213,8 +229,13 @@ function CaseStudiesPage() {
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)] text-xs">
                   {filtered.map((cs) => {
-                    const typeMeta = DIAGRAM_TYPE_META[cs.diagramType]
-                    const prog = progress[cs.id]
+                    const diagramTypes = getCaseStudyDiagramTypes(cs)
+                    const isMulti = isMultiDiagramCaseStudy(cs)
+                    const completion = getCaseStudyCompletionSummary(cs, progress)
+                    const initialDiagram =
+                      selectedType !== 'all' && diagramTypes.includes(selectedType)
+                        ? selectedType
+                        : undefined
                     return (
                       <tr
                         key={cs.id}
@@ -222,6 +243,7 @@ function CaseStudiesPage() {
                           navigate({
                             to: '/case-study/$caseStudyId',
                             params: { caseStudyId: cs.id },
+                            search: initialDiagram ? { diagram: initialDiagram } : {},
                           })
                         }
                         className="group cursor-pointer hover:bg-[var(--hover-bg)] transition-colors"
@@ -234,15 +256,26 @@ function CaseStudiesPage() {
                             {cs.title}
                           </div>
                           <div className="text-[11px] text-[var(--text-secondary)] line-clamp-1 max-w-md mt-0.5">
-                            {cs.statement}
+                            {cs.statement.replace(/\s+/g, ' ')}
                           </div>
                         </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${typeMeta.pillClass}`}
-                          >
-                            {typeMeta.label}
-                          </span>
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-1 flex-wrap">
+                            {diagramTypes.map((dt) => (
+                              <span
+                                key={dt}
+                                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${DIAGRAM_TYPE_META[dt].pillClass}`}
+                              >
+                                {isMulti && dt === 'er'
+                                  ? 'ER'
+                                  : isMulti && dt === 'class'
+                                    ? 'Class'
+                                    : isMulti && dt === 'dfd'
+                                      ? 'DFD'
+                                      : DIAGRAM_TYPE_META[dt].label}
+                              </span>
+                            ))}
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <span
@@ -255,17 +288,25 @@ function CaseStudiesPage() {
                           {cs.domain}
                         </td>
                         <td className="py-3.5 px-4 text-[var(--text-secondary)] hidden sm:table-cell whitespace-nowrap">
-                          {cs.concepts.length} concepts · {cs.relationships.length} links
+                          {isMulti
+                            ? `${diagramTypes.length} diagrams`
+                            : `${cs.concepts.length} concepts · ${cs.relationships.length} links`}
                         </td>
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          {prog?.completed ? (
+                          {completion.isFullyCompleted ? (
                             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              {prog.bestScore}%
+                              {isMulti
+                                ? `${completion.completedDiagrams}/${completion.totalDiagrams}`
+                                : `${completion.bestScore}%`}
                             </span>
-                          ) : prog ? (
+                          ) : isMulti && completion.completedDiagrams > 0 ? (
+                            <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              {completion.completedDiagrams}/{completion.totalDiagrams} done
+                            </span>
+                          ) : completion.bestScore !== null ? (
                             <span className="text-[11px] font-semibold text-[var(--text-tertiary)]">
-                              Best {prog.bestScore}%
+                              Best {completion.bestScore}%
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 font-semibold text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
@@ -283,23 +324,38 @@ function CaseStudiesPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((cs) => {
-            const typeMeta = DIAGRAM_TYPE_META[cs.diagramType]
-            const prog = progress[cs.id]
+            const diagramTypes = getCaseStudyDiagramTypes(cs)
+            const isMulti = isMultiDiagramCaseStudy(cs)
+            const completion = getCaseStudyCompletionSummary(cs, progress)
+            const initialDiagram =
+              selectedType !== 'all' && diagramTypes.includes(selectedType)
+                ? selectedType
+                : undefined
             return (
               <Link
                 key={cs.id}
                 to="/case-study/$caseStudyId"
                 params={{ caseStudyId: cs.id }}
+                search={initialDiagram ? { diagram: initialDiagram } : {}}
                 className="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] hover:border-[var(--text-tertiary)] p-5 flex flex-col justify-between gap-4 transition-all hover:shadow-sm"
               >
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${typeMeta.pillClass}`}
-                      >
-                        {typeMeta.label}
-                      </span>
+                    <div className="flex items-center gap-1 flex-wrap">
+                      {diagramTypes.map((dt) => (
+                        <span
+                          key={dt}
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${DIAGRAM_TYPE_META[dt].pillClass}`}
+                        >
+                          {isMulti && dt === 'er'
+                            ? 'ER'
+                            : isMulti && dt === 'class'
+                              ? 'Class'
+                              : isMulti && dt === 'dfd'
+                                ? 'DFD'
+                                : DIAGRAM_TYPE_META[dt].label}
+                        </span>
+                      ))}
                       <span
                         className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${DIFFICULTY_STYLES[cs.difficulty]}`}
                       >
@@ -307,14 +363,20 @@ function CaseStudiesPage() {
                       </span>
                     </div>
 
-                    {prog?.completed ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                    {completion.isFullyCompleted ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        {prog.bestScore}%
+                        {isMulti
+                          ? `${completion.completedDiagrams}/${completion.totalDiagrams}`
+                          : `${completion.bestScore}%`}
                       </span>
-                    ) : prog ? (
-                      <span className="text-[11px] font-semibold text-[var(--text-tertiary)]">
-                        Best {prog.bestScore}%
+                    ) : isMulti && completion.completedDiagrams > 0 ? (
+                      <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
+                        {completion.completedDiagrams}/{completion.totalDiagrams}
+                      </span>
+                    ) : completion.bestScore !== null ? (
+                      <span className="text-[11px] font-semibold text-[var(--text-tertiary)] shrink-0">
+                        Best {completion.bestScore}%
                       </span>
                     ) : null}
                   </div>
@@ -329,13 +391,15 @@ function CaseStudiesPage() {
                   </div>
 
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-3">
-                    {cs.statement}
+                    {cs.statement.replace(/\s+/g, ' ')}
                   </p>
                 </div>
 
                 <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs font-semibold text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]">
                   <span>
-                    {cs.concepts.length} concepts · {cs.relationships.length} links
+                    {isMulti
+                      ? `${diagramTypes.length} diagrams`
+                      : `${cs.concepts.length} concepts · ${cs.relationships.length} links`}
                   </span>
                   <span className="inline-flex items-center gap-1">
                     Model <ArrowUpRight className="w-3.5 h-3.5" />

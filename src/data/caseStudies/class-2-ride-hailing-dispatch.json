@@ -5,25 +5,25 @@
   "diagramType": "class",
   "difficulty": "Intermediate",
   "domain": "Mobility",
-  "statement": "Model the core classes of a ride-hailing app. A Trip is requested by a Rider and fulfilled by a Driver. Each Trip exclusively owns a RouteSnapshot (destroyed if the Trip is deleted). To support surge pricing, TripService depends on a PricingStrategy interface implemented by StandardPricing and SurgePricing.",
+  "statement": "Model the object-oriented design for a ride-hailing platform. A rider requests a trip that is fulfilled by a driver. Every trip records its own private route snapshot that has no meaning outside that trip and disappears if the trip is deleted. A dispatch service quotes fares for trips and needs to swap cleanly between standard pricing and surge pricing without coupling directly to concrete fare formulas.",
   "deliverables": [
-    "Separate strict ownership from loose associations.",
-    "Decouple pricing rules behind an interface abstraction."
+    "Distinguish lifecycle-bound ownership from regular associations.",
+    "Decouple fare calculation behind an abstraction so new pricing rules can be added easily."
   ],
   "hints": [
-    "RouteSnapshot has no lifecycle outside its Trip -> use Composition.",
-    "StandardPricing and SurgePricing implement PricingStrategy -> use Realization.",
-    "TripService depends on the PricingStrategy interface rather than concrete pricing classes."
+    "Think about how to decouple the dispatch service from standard vs. surge fare formulas — introducing a common pricing contract lets it stay agnostic.",
+    "Notice the lifecycle difference: riders and drivers exist independently of a trip, whereas the route snapshot belongs strictly to one trip.",
+    "Use Composition from Trip to RouteSnapshot, Realization from StandardPricing and SurgePricing to a PricingStrategy interface, and Dependency from TripService to Trip and PricingStrategy."
   ],
   "concepts": [
     { "id": "trip", "label": "Trip class", "acceptedNodeTypes": ["umlClass"], "aliases": ["trip", "ride"], "minMembers": 1 },
     { "id": "rider", "label": "Rider class", "acceptedNodeTypes": ["umlClass"], "aliases": ["rider", "passenger", "customer"], "minMembers": 1 },
     { "id": "driver", "label": "Driver class", "acceptedNodeTypes": ["umlClass"], "aliases": ["driver", "chauffeur"], "minMembers": 1 },
-    { "id": "route", "label": "RouteSnapshot class", "acceptedNodeTypes": ["umlClass"], "aliases": ["routesnapshot", "route snapshot", "route", "waypoint"], "minMembers": 1 },
-    { "id": "service", "label": "TripService class", "acceptedNodeTypes": ["umlClass"], "aliases": ["tripservice", "trip service", "dispatchservice"], "minMembers": 1 },
-    { "id": "strategy", "label": "PricingStrategy interface", "acceptedNodeTypes": ["umlClass"], "aliases": ["pricingstrategy", "pricing strategy", "farestrategy"], "minMembers": 1 },
-    { "id": "standard", "label": "StandardPricing class", "acceptedNodeTypes": ["umlClass"], "aliases": ["standardpricing", "standard pricing", "basepricing"], "minMembers": 1 },
-    { "id": "surge", "label": "SurgePricing class", "acceptedNodeTypes": ["umlClass"], "aliases": ["surgepricing", "surge pricing", "dynamicpricing"], "minMembers": 1 }
+    { "id": "route", "label": "RouteSnapshot class", "acceptedNodeTypes": ["umlClass"], "aliases": ["routesnapshot", "route snapshot", "route", "route history", "gps route", "snapshot", "waypoint"], "minMembers": 1 },
+    { "id": "service", "label": "TripService class", "acceptedNodeTypes": ["umlClass"], "aliases": ["tripservice", "trip service", "dispatchservice", "dispatch service", "dispatch", "fare service", "ride service", "booking service"], "minMembers": 1 },
+    { "id": "strategy", "label": "PricingStrategy interface", "acceptedNodeTypes": ["umlClass"], "aliases": ["pricingstrategy", "pricing strategy", "farestrategy", "fare strategy", "pricing", "fare calculator", "pricing rule", "pricing policy", "ipricing"], "minMembers": 1 },
+    { "id": "standard", "label": "StandardPricing class", "acceptedNodeTypes": ["umlClass"], "aliases": ["standardpricing", "standard pricing", "basepricing", "standard", "regular pricing", "normal pricing", "flat pricing"], "minMembers": 1 },
+    { "id": "surge", "label": "SurgePricing class", "acceptedNodeTypes": ["umlClass"], "aliases": ["surgepricing", "surge pricing", "dynamicpricing", "surge", "peak pricing", "surge rate"], "minMembers": 1 }
   ],
   "relationships": [
     { "id": "r-rider-trip", "label": "Rider associates with Trip", "fromConceptId": "rider", "toConceptId": "trip", "acceptedTypes": ["association"], "directed": false },

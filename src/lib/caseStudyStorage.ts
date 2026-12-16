@@ -15,7 +15,10 @@ export interface CaseStudyDraft {
   checkedDeliverables?: number[]
   highlightedTerms?: HighlightedTerm[]
   hintsUsed?: number
+  attempts?: number
   hasSubmitted?: boolean
+  hasPassed?: boolean
+  revealedReference?: boolean
   updatedAt: string
 }
 
@@ -71,15 +74,18 @@ export function getAllCaseStudyProgress(): Record<string, CaseStudyProgress> {
 export function saveCaseStudyProgress(
   caseStudyId: string,
   score: number,
-  stars = 0
+  stars = 0,
+  options?: { assisted?: boolean }
 ): CaseStudyProgress {
-  const completed = score >= 80
+  const assisted = Boolean(options?.assisted)
+  const completed = !assisted && score >= 80
+  const earnedStars = assisted ? 0 : stars
   if (typeof window === 'undefined') {
     return {
       caseStudyId,
       completed,
-      bestScore: score,
-      stars,
+      bestScore: assisted ? 0 : score,
+      stars: earnedStars,
       attempts: 1,
       lastUpdatedAt: new Date().toISOString(),
     }
@@ -90,8 +96,10 @@ export function saveCaseStudyProgress(
   const next: CaseStudyProgress = {
     caseStudyId,
     completed: Boolean(existing?.completed || completed),
-    bestScore: Math.max(existing?.bestScore ?? 0, score),
-    stars: Math.max(existing?.stars ?? 0, stars),
+    bestScore: assisted
+      ? (existing?.bestScore ?? 0)
+      : Math.max(existing?.bestScore ?? 0, score),
+    stars: Math.max(existing?.stars ?? 0, earnedStars),
     attempts: (existing?.attempts ?? 0) + 1,
     lastUpdatedAt: new Date().toISOString(),
   }

@@ -5,15 +5,15 @@
   "diagramType": "use_case",
   "difficulty": "Intermediate",
   "domain": "Food Delivery",
-  "statement": "In an on-demand food delivery platform, a Customer can Browse Restaurants and Place Order. Placing an order always requires Process Payment via an external Payment Gateway. Optionally, the Customer may Apply Promo Code while placing an order. A Courier can Accept Delivery and Update Delivery Status, while a Restaurant Partner can Confirm Order Preparation.",
+  "statement": "An on-demand food delivery app connects hungry diners, local restaurants, and independent couriers. Diners can explore nearby menus and submit food orders; every order must be charged through an external card processor before it is confirmed. During checkout, diners can also enter a discount code if they have one. Restaurants review and confirm incoming orders for kitchen prep, while couriers claim available deliveries and update drop-off progress along the way.",
   "deliverables": [
-    "Identify all human and external system actors.",
-    "Separate mandatory steps from optional add-on behavior."
+    "Capture both human roles and external services outside the system boundary.",
+    "Model mandatory checkout steps separately from optional add-ons."
   ],
   "hints": [
-    "Place Order «include»s Process Payment, and Process Payment associates with the secondary Payment Gateway actor.",
-    "Apply Promo Code is optional, so it «extend»s Place Order.",
-    "Group Courier actions (Accept Delivery, Update Delivery Status) and Restaurant Partner actions cleanly."
+    "There are four external actors in total — three human roles plus one external system that handles billing.",
+    "Payment is mandatory on every order and talks to the external billing actor, while entering a discount code is optional during ordering.",
+    "Connect Place Order —«include»→ Process Payment (associated with Payment Gateway), and Apply Promo Code —«extend»→ Place Order."
   ],
   "concepts": [
     {
@@ -38,43 +38,43 @@
       "id": "gateway",
       "label": "Payment Gateway actor",
       "acceptedNodeTypes": ["actor"],
-      "aliases": ["payment gateway", "stripe", "gateway", "payment provider"]
+      "aliases": ["payment gateway", "card processor", "payment processor", "stripe", "gateway", "payment provider", "billing"]
     },
     {
       "id": "browse",
       "label": "Browse Restaurants use case",
       "acceptedNodeTypes": ["useCase"],
-      "aliases": ["browse", "browse restaurants", "search menu", "view restaurants"]
+      "aliases": ["browse", "browse restaurants", "explore menus", "explore", "search menu", "view restaurants", "view menus"]
     },
     {
       "id": "place-order",
       "label": "Place Order use case",
       "acceptedNodeTypes": ["useCase"],
-      "aliases": ["place order", "create order", "order food", "checkout"]
+      "aliases": ["place order", "submit order", "submit food order", "create order", "order food", "checkout"]
     },
     {
       "id": "payment",
       "label": "Process Payment use case",
       "acceptedNodeTypes": ["useCase"],
-      "aliases": ["process payment", "pay", "payment", "charge card"]
+      "aliases": ["process payment", "pay", "payment", "charge", "charge card", "charge order"]
     },
     {
       "id": "promo",
       "label": "Apply Promo Code use case",
       "acceptedNodeTypes": ["useCase"],
-      "aliases": ["promo", "promo code", "apply promo", "coupon", "discount"]
+      "aliases": ["promo", "promo code", "apply promo", "discount code", "enter discount", "coupon", "discount"]
     },
     {
       "id": "accept-delivery",
       "label": "Accept Delivery use case",
       "acceptedNodeTypes": ["useCase"],
-      "aliases": ["accept delivery", "claim delivery", "accept job"]
+      "aliases": ["accept delivery", "claim delivery", "claim available", "accept job"]
     },
     {
       "id": "confirm-prep",
       "label": "Confirm Order Preparation use case",
       "acceptedNodeTypes": ["useCase"],
-      "aliases": ["confirm order", "confirm preparation", "prepare order", "accept order"]
+      "aliases": ["confirm order", "confirm preparation", "kitchen prep", "review order", "prepare order", "accept order"]
     }
   ],
   "relationships": [

@@ -1,0 +1,635 @@
+{
+  "id": "cs-multi-1-restaurant-management",
+  "number": 13,
+  "title": "Restaurant Management System",
+  "diagramType": "use_case",
+  "difficulty": "Advanced",
+  "domain": "Hospitality",
+  "statement": "Customers can browse the restaurant's menu, view available food items, and place orders for either takeaway or dining in. When an order is placed, the system automatically sends the order details to the kitchen for preparation. Customers can also make payments and provide feedback regarding their food and overall dining experience. Every payment contributes to the generation of a sales report.\n\nChefs can access the system to view pending orders and their associated food items. While preparing meals, chefs can update the status of individual dishes to indicate whether they are being prepared or are ready to be served.\n\nWaiters are responsible for taking customer orders, serving food, and updating the overall order status. The system allows waiters to track the progress of orders and record when meals have been served to customers.\n\nThe restaurant manager is responsible for managing staff, menu items, and inventory. The manager can add, remove, or update staff records, modify menu items and their prices, and monitor the availability of ingredients and other restaurant supplies.",
+  "scopeNote": "Model the actors and cohesive functional goals across dining, kitchen preparation, table service, and restaurant administration.",
+  "deliverables": [],
+  "hints": [
+    "Group repetitive CRUD actions (like adding, removing, or updating staff records) into single cohesive use cases rather than splitting every verb into its own oval.",
+    "Notice which two roles participate in ordering, and which step happens automatically every time an order is placed.",
+    "Connect Customer to Browse Menu, Place Order, Make Payment, and Provide Feedback; Waiter to Place Order and Track & Serve Order; Chef to Update Dish Status; Manager to Manage Staff, Manage Menu, Monitor Inventory, and Generate Sales Report; and Place Order —«include»→ Send Order to Kitchen."
+  ],
+  "concepts": [
+    {
+      "id": "customer",
+      "label": "Customer actor",
+      "acceptedNodeTypes": ["actor"],
+      "aliases": ["customer", "diner", "guest", "patron"]
+    },
+    {
+      "id": "chef",
+      "label": "Chef actor",
+      "acceptedNodeTypes": ["actor"],
+      "aliases": ["chef", "kitchen staff", "cook", "kitchen"]
+    },
+    {
+      "id": "waiter",
+      "label": "Waiter actor",
+      "acceptedNodeTypes": ["actor"],
+      "aliases": ["waiter", "server", "waitstaff", "attendant"]
+    },
+    {
+      "id": "manager",
+      "label": "Restaurant Manager actor",
+      "acceptedNodeTypes": ["actor"],
+      "aliases": ["manager", "restaurant manager", "admin", "supervisor"]
+    },
+    {
+      "id": "browse-menu",
+      "label": "Browse Menu use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["browse menu", "view menu", "menu", "available food", "view food items"]
+    },
+    {
+      "id": "place-order",
+      "label": "Place / Take Order use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["place order", "take order", "create order", "order food", "submit order"]
+    },
+    {
+      "id": "send-kitchen",
+      "label": "Send Order to Kitchen use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["send order", "send to kitchen", "kitchen", "dispatch order", "notify kitchen", "forward order"]
+    },
+    {
+      "id": "payment",
+      "label": "Make Payment use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["make payment", "pay", "payment", "pay bill", "checkout", "process payment"]
+    },
+    {
+      "id": "feedback",
+      "label": "Provide Feedback use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["feedback", "provide feedback", "review", "rate", "dining experience"]
+    },
+    {
+      "id": "dish-status",
+      "label": "View Orders & Update Dish Status use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["dish status", "update dish", "prepare meal", "pending orders", "view pending", "kitchen status"]
+    },
+    {
+      "id": "serve-order",
+      "label": "Serve Food & Update Order Status use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["serve", "serve food", "order status", "update order", "track order", "track progress"]
+    },
+    {
+      "id": "manage-staff",
+      "label": "Manage Staff use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["manage staff", "staff records", "staff", "employees"]
+    },
+    {
+      "id": "manage-menu",
+      "label": "Manage Menu use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["manage menu", "modify menu", "update menu", "menu items", "prices"]
+    },
+    {
+      "id": "inventory",
+      "label": "Monitor Inventory use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["inventory", "monitor inventory", "manage inventory", "ingredients", "supplies"]
+    },
+    {
+      "id": "sales-report",
+      "label": "Generate Sales Report use case",
+      "acceptedNodeTypes": ["useCase"],
+      "aliases": ["sales report", "generate sales", "report", "sales"]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "r-cust-menu",
+      "label": "Customer associates with Browse Menu",
+      "fromConceptId": "customer",
+      "toConceptId": "browse-menu",
+      "acceptedTypes": ["association"],
+      "directed": false
+    },
+    {
+      "id": "r-cust-order",
+      "label": "Customer associates with Place Order",
+      "fromConceptId": "customer",
+      "toConceptId": "place-order",
+      "acceptedTypes": ["association"],
+      "directed": false
+    },
+    {
+      "id": "r-order-kitchen",
+      "label": "Place Order «include»s Send Order to Kitchen",
+      "fromConceptId": "place-order",
+      "toConceptId": "send-kitchen",
+      "acceptedTypes": ["include"],
+      "directed": true
+    },
+    {
+      "id": "r-cust-pay",
+      "label": "Customer associates with Make Payment",
+      "fromConceptId": "customer",
+      "toConceptId": "payment",
+      "acceptedTypes": ["association"],
+      "directed": false
+    },
+    {
+      "id": "r-cust-fb",
+      "label": "Customer associates with Provide Feedback",
+      "fromConceptId": "customer",
+      "toConceptId": "feedback",
+      "acceptedTypes": ["association"],
+      "directed": false
+    },
+    {
+      "id": "r-chef-dish",
+      "label": "Chef associates with Update Dish Status",
+      "fromConceptId": "chef",
+      "toConceptId": "dish-status",
+      "acceptedTypes": ["association"],
+      "directed": false
+    },
+    {
+      "id": "r-waiter-order",
+      "label": "Waiter associates with Place / Take Order",
+      "fromConceptId": "waiter",
+      "toConceptId": "place-order",
+      "acceptedTypes": ["association"],
+      "directed": false
+    },
+    {
+      "id": "r-waiter-serve",
+      "label": "Waiter associates with Serve & Update Order Status",
+      "fromConceptId": "waiter",
+      "toConceptId": "serve-order",
+      "acceptedTypes": ["association"],
+      "directed": false
+    },
+    {
+      "id": "r-mgr-staff",
+      "label": "Manager associates with Manage Staff",
+      "fromConceptId": "manager",
+      "toConceptId": "manage-staff",
+      "acceptedTypes": ["association"],
+      "directed": false
+    },
+    {
+      "id": "r-mgr-menu",
+      "label": "Manager associates with Manage Menu",
+      "fromConceptId": "manager",
+      "toConceptId": "manage-menu",
+      "acceptedTypes": ["association"],
+      "directed": false
+    },
+    {
+      "id": "r-mgr-inv",
+      "label": "Manager associates with Monitor Inventory",
+      "fromConceptId": "manager",
+      "toConceptId": "inventory",
+      "acceptedTypes": ["association"],
+      "directed": false
+    },
+    {
+      "id": "r-mgr-report",
+      "label": "Manager associates with Generate Sales Report",
+      "fromConceptId": "manager",
+      "toConceptId": "sales-report",
+      "acceptedTypes": ["association"],
+      "directed": false
+    }
+  ],
+  "referenceSolution": {
+    "explanation": "Cohesive use cases avoid CRUD sprawl (grouping staff and menu maintenance into Manage Staff and Manage Menu). Both Customer and Waiter initiate Place Order, which always «include»s Send Order to Kitchen. Chef updates dish preparation status, Waiter tracks and serves orders, and Manager handles administration and sales reporting.",
+    "nodes": [
+      { "id": "uc-boundary", "type": "boundary", "position": { "x": 220, "y": 0 }, "data": { "label": "System Boundary", "nodeType": "boundary", "boundaryTitle": "Restaurant Management System", "width": 560, "height": 680 } },
+      { "id": "uc-cust", "type": "actor", "position": { "x": 50, "y": 140 }, "data": { "label": "Customer", "nodeType": "actor", "actorType": "primary" } },
+      { "id": "uc-waiter", "type": "actor", "position": { "x": 50, "y": 380 }, "data": { "label": "Waiter", "nodeType": "actor", "actorType": "primary" } },
+      { "id": "uc-chef", "type": "actor", "position": { "x": 850, "y": 210 }, "data": { "label": "Chef", "nodeType": "actor", "actorType": "primary" } },
+      { "id": "uc-mgr", "type": "actor", "position": { "x": 850, "y": 510 }, "data": { "label": "Restaurant Manager", "nodeType": "actor", "actorType": "primary" } },
+      { "id": "uc-menu", "type": "useCase", "position": { "x": 270, "y": 40 }, "data": { "label": "Browse Menu", "nodeType": "useCase" } },
+      { "id": "uc-order", "type": "useCase", "position": { "x": 270, "y": 135 }, "data": { "label": "Place Order", "nodeType": "useCase" } },
+      { "id": "uc-kitchen", "type": "useCase", "position": { "x": 540, "y": 135 }, "data": { "label": "Send Order to Kitchen", "nodeType": "useCase" } },
+      { "id": "uc-pay", "type": "useCase", "position": { "x": 270, "y": 235 }, "data": { "label": "Make Payment", "nodeType": "useCase" } },
+      { "id": "uc-fb", "type": "useCase", "position": { "x": 270, "y": 325 }, "data": { "label": "Provide Feedback", "nodeType": "useCase" } },
+      { "id": "uc-dish", "type": "useCase", "position": { "x": 540, "y": 245 }, "data": { "label": "Update Dish Status", "nodeType": "useCase" } },
+      { "id": "uc-serve", "type": "useCase", "position": { "x": 270, "y": 420 }, "data": { "label": "Track & Serve Order", "nodeType": "useCase" } },
+      { "id": "uc-staff", "type": "useCase", "position": { "x": 540, "y": 395 }, "data": { "label": "Manage Staff", "nodeType": "useCase" } },
+      { "id": "uc-mmenu", "type": "useCase", "position": { "x": 540, "y": 480 }, "data": { "label": "Manage Menu", "nodeType": "useCase" } },
+      { "id": "uc-inv", "type": "useCase", "position": { "x": 540, "y": 565 }, "data": { "label": "Monitor Inventory", "nodeType": "useCase" } },
+      { "id": "uc-report", "type": "useCase", "position": { "x": 270, "y": 555 }, "data": { "label": "Generate Sales Report", "nodeType": "useCase" } }
+    ],
+    "edges": [
+      { "id": "e1", "source": "uc-cust", "target": "uc-menu", "data": { "relationshipType": "association" } },
+      { "id": "e2", "source": "uc-cust", "target": "uc-order", "data": { "relationshipType": "association" } },
+      { "id": "e3", "source": "uc-order", "target": "uc-kitchen", "data": { "relationshipType": "include" } },
+      { "id": "e4", "source": "uc-cust", "target": "uc-pay", "data": { "relationshipType": "association" } },
+      { "id": "e5", "source": "uc-cust", "target": "uc-fb", "data": { "relationshipType": "association" } },
+      { "id": "e6", "source": "uc-waiter", "target": "uc-order", "data": { "relationshipType": "association" } },
+      { "id": "e7", "source": "uc-waiter", "target": "uc-serve", "data": { "relationshipType": "association" } },
+      { "id": "e8", "source": "uc-chef", "target": "uc-dish", "data": { "relationshipType": "association" } },
+      { "id": "e9", "source": "uc-mgr", "target": "uc-staff", "data": { "relationshipType": "association" } },
+      { "id": "e10", "source": "uc-mgr", "target": "uc-mmenu", "data": { "relationshipType": "association" } },
+      { "id": "e11", "source": "uc-mgr", "target": "uc-inv", "data": { "relationshipType": "association" } },
+      { "id": "e12", "source": "uc-mgr", "target": "uc-report", "data": { "relationshipType": "association" } }
+    ]
+  },
+  "diagrams": [
+    {
+      "diagramType": "use_case",
+      "scopeNote": "Model the actors and cohesive functional goals across dining, kitchen preparation, table service, and restaurant administration.",
+      "deliverables": [],
+      "hints": [
+        "Group repetitive CRUD actions (like adding, removing, or updating staff records) into single cohesive use cases rather than splitting every verb into its own oval.",
+        "Notice which two roles participate in ordering, and which step happens automatically every time an order is placed.",
+        "Connect Customer to Browse Menu, Place Order, Make Payment, and Provide Feedback; Waiter to Place Order and Track & Serve Order; Chef to Update Dish Status; Manager to Manage Staff, Manage Menu, Monitor Inventory, and Generate Sales Report; and Place Order —«include»→ Send Order to Kitchen."
+      ],
+      "concepts": [
+        { "id": "customer", "label": "Customer actor", "acceptedNodeTypes": ["actor"], "aliases": ["customer", "diner", "guest", "patron"] },
+        { "id": "chef", "label": "Chef actor", "acceptedNodeTypes": ["actor"], "aliases": ["chef", "kitchen staff", "cook", "kitchen"] },
+        { "id": "waiter", "label": "Waiter actor", "acceptedNodeTypes": ["actor"], "aliases": ["waiter", "server", "waitstaff", "attendant"] },
+        { "id": "manager", "label": "Restaurant Manager actor", "acceptedNodeTypes": ["actor"], "aliases": ["manager", "restaurant manager", "admin", "supervisor"] },
+        { "id": "browse-menu", "label": "Browse Menu use case", "acceptedNodeTypes": ["useCase"], "aliases": ["browse menu", "view menu", "menu", "available food", "view food items"] },
+        { "id": "place-order", "label": "Place / Take Order use case", "acceptedNodeTypes": ["useCase"], "aliases": ["place order", "take order", "create order", "order food", "submit order"] },
+        { "id": "send-kitchen", "label": "Send Order to Kitchen use case", "acceptedNodeTypes": ["useCase"], "aliases": ["send order", "send to kitchen", "kitchen", "dispatch order", "notify kitchen", "forward order"] },
+        { "id": "payment", "label": "Make Payment use case", "acceptedNodeTypes": ["useCase"], "aliases": ["make payment", "pay", "payment", "pay bill", "checkout", "process payment"] },
+        { "id": "feedback", "label": "Provide Feedback use case", "acceptedNodeTypes": ["useCase"], "aliases": ["feedback", "provide feedback", "review", "rate", "dining experience"] },
+        { "id": "dish-status", "label": "View Orders & Update Dish Status use case", "acceptedNodeTypes": ["useCase"], "aliases": ["dish status", "update dish", "prepare meal", "pending orders", "view pending", "kitchen status"] },
+        { "id": "serve-order", "label": "Serve Food & Update Order Status use case", "acceptedNodeTypes": ["useCase"], "aliases": ["serve", "serve food", "order status", "update order", "track order", "track progress"] },
+        { "id": "manage-staff", "label": "Manage Staff use case", "acceptedNodeTypes": ["useCase"], "aliases": ["manage staff", "staff records", "staff", "employees"] },
+        { "id": "manage-menu", "label": "Manage Menu use case", "acceptedNodeTypes": ["useCase"], "aliases": ["manage menu", "modify menu", "update menu", "menu items", "prices"] },
+        { "id": "inventory", "label": "Monitor Inventory use case", "acceptedNodeTypes": ["useCase"], "aliases": ["inventory", "monitor inventory", "manage inventory", "ingredients", "supplies"] },
+        { "id": "sales-report", "label": "Generate Sales Report use case", "acceptedNodeTypes": ["useCase"], "aliases": ["sales report", "generate sales", "report", "sales"] }
+      ],
+      "relationships": [
+        { "id": "r-cust-menu", "label": "Customer associates with Browse Menu", "fromConceptId": "customer", "toConceptId": "browse-menu", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-cust-order", "label": "Customer associates with Place Order", "fromConceptId": "customer", "toConceptId": "place-order", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-order-kitchen", "label": "Place Order «include»s Send Order to Kitchen", "fromConceptId": "place-order", "toConceptId": "send-kitchen", "acceptedTypes": ["include"], "directed": true },
+        { "id": "r-cust-pay", "label": "Customer associates with Make Payment", "fromConceptId": "customer", "toConceptId": "payment", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-cust-fb", "label": "Customer associates with Provide Feedback", "fromConceptId": "customer", "toConceptId": "feedback", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-chef-dish", "label": "Chef associates with Update Dish Status", "fromConceptId": "chef", "toConceptId": "dish-status", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-waiter-order", "label": "Waiter associates with Place / Take Order", "fromConceptId": "waiter", "toConceptId": "place-order", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-waiter-serve", "label": "Waiter associates with Serve & Update Order Status", "fromConceptId": "waiter", "toConceptId": "serve-order", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-mgr-staff", "label": "Manager associates with Manage Staff", "fromConceptId": "manager", "toConceptId": "manage-staff", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-mgr-menu", "label": "Manager associates with Manage Menu", "fromConceptId": "manager", "toConceptId": "manage-menu", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-mgr-inv", "label": "Manager associates with Monitor Inventory", "fromConceptId": "manager", "toConceptId": "inventory", "acceptedTypes": ["association"], "directed": false },
+        { "id": "r-mgr-report", "label": "Manager associates with Generate Sales Report", "fromConceptId": "manager", "toConceptId": "sales-report", "acceptedTypes": ["association"], "directed": false }
+      ],
+      "referenceSolution": {
+        "explanation": "Cohesive use cases avoid CRUD sprawl (grouping staff and menu maintenance into Manage Staff and Manage Menu). Both Customer and Waiter initiate Place Order, which always «include»s Send Order to Kitchen. Chef updates dish preparation status, Waiter tracks and serves orders, and Manager handles administration and sales reporting.",
+        "nodes": [
+          { "id": "uc-boundary", "type": "boundary", "position": { "x": 220, "y": 0 }, "data": { "label": "System Boundary", "nodeType": "boundary", "boundaryTitle": "Restaurant Management System", "width": 560, "height": 680 } },
+          { "id": "uc-cust", "type": "actor", "position": { "x": 50, "y": 140 }, "data": { "label": "Customer", "nodeType": "actor", "actorType": "primary" } },
+          { "id": "uc-waiter", "type": "actor", "position": { "x": 50, "y": 380 }, "data": { "label": "Waiter", "nodeType": "actor", "actorType": "primary" } },
+          { "id": "uc-chef", "type": "actor", "position": { "x": 850, "y": 210 }, "data": { "label": "Chef", "nodeType": "actor", "actorType": "primary" } },
+          { "id": "uc-mgr", "type": "actor", "position": { "x": 850, "y": 510 }, "data": { "label": "Restaurant Manager", "nodeType": "actor", "actorType": "primary" } },
+          { "id": "uc-menu", "type": "useCase", "position": { "x": 270, "y": 40 }, "data": { "label": "Browse Menu", "nodeType": "useCase" } },
+          { "id": "uc-order", "type": "useCase", "position": { "x": 270, "y": 135 }, "data": { "label": "Place Order", "nodeType": "useCase" } },
+          { "id": "uc-kitchen", "type": "useCase", "position": { "x": 540, "y": 135 }, "data": { "label": "Send Order to Kitchen", "nodeType": "useCase" } },
+          { "id": "uc-pay", "type": "useCase", "position": { "x": 270, "y": 235 }, "data": { "label": "Make Payment", "nodeType": "useCase" } },
+          { "id": "uc-fb", "type": "useCase", "position": { "x": 270, "y": 325 }, "data": { "label": "Provide Feedback", "nodeType": "useCase" } },
+          { "id": "uc-dish", "type": "useCase", "position": { "x": 540, "y": 245 }, "data": { "label": "Update Dish Status", "nodeType": "useCase" } },
+          { "id": "uc-serve", "type": "useCase", "position": { "x": 270, "y": 420 }, "data": { "label": "Track & Serve Order", "nodeType": "useCase" } },
+          { "id": "uc-staff", "type": "useCase", "position": { "x": 540, "y": 395 }, "data": { "label": "Manage Staff", "nodeType": "useCase" } },
+          { "id": "uc-mmenu", "type": "useCase", "position": { "x": 540, "y": 480 }, "data": { "label": "Manage Menu", "nodeType": "useCase" } },
+          { "id": "uc-inv", "type": "useCase", "position": { "x": 540, "y": 565 }, "data": { "label": "Monitor Inventory", "nodeType": "useCase" } },
+          { "id": "uc-report", "type": "useCase", "position": { "x": 270, "y": 555 }, "data": { "label": "Generate Sales Report", "nodeType": "useCase" } }
+        ],
+        "edges": [
+          { "id": "e1", "source": "uc-cust", "target": "uc-menu", "data": { "relationshipType": "association" } },
+          { "id": "e2", "source": "uc-cust", "target": "uc-order", "data": { "relationshipType": "association" } },
+          { "id": "e3", "source": "uc-order", "target": "uc-kitchen", "data": { "relationshipType": "include" } },
+          { "id": "e4", "source": "uc-cust", "target": "uc-pay", "data": { "relationshipType": "association" } },
+          { "id": "e5", "source": "uc-cust", "target": "uc-fb", "data": { "relationshipType": "association" } },
+          { "id": "e6", "source": "uc-waiter", "target": "uc-order", "data": { "relationshipType": "association" } },
+          { "id": "e7", "source": "uc-waiter", "target": "uc-serve", "data": { "relationshipType": "association" } },
+          { "id": "e8", "source": "uc-chef", "target": "uc-dish", "data": { "relationshipType": "association" } },
+          { "id": "e9", "source": "uc-mgr", "target": "uc-staff", "data": { "relationshipType": "association" } },
+          { "id": "e10", "source": "uc-mgr", "target": "uc-mmenu", "data": { "relationshipType": "association" } },
+          { "id": "e11", "source": "uc-mgr", "target": "uc-inv", "data": { "relationshipType": "association" } },
+          { "id": "e12", "source": "uc-mgr", "target": "uc-report", "data": { "relationshipType": "association" } }
+        ]
+      }
+    },
+    {
+      "diagramType": "er",
+      "statement": "A restaurant requires a database to manage its daily operations, covering three main areas: Orders, Sales, and Restaurant Records.\n\nOrders: Customers can place dine-in or takeaway orders containing multiple menu items. Chefs and waiters update the status of orders throughout preparation and service. Customers can also provide feedback on their experience.\n\nSales: The restaurant records customer payments, including payment methods and transaction details. The manager uses this information to generate sales reports and monitor financial performance.\n\nRestaurant Records: The restaurant maintains information about staff, menu items, and ingredient inventory. Menu items may require multiple ingredients. The manager is responsible for maintaining these records and monitoring stock availability.",
+      "scopeNote": "Design a normalized relational schema covering Orders, Sales, and Restaurant Records — resolving all many-to-many relationships cleanly.",
+      "deliverables": [],
+      "hints": [
+        "Look for two separate many-to-many relationships that need join tables: orders containing multiple menu items, and menu items requiring multiple ingredients.",
+        "Keep staff roles unified in a single Staff table (with a role column) rather than splitting Chef/Waiter/Manager tables, and treat sales reports as derived from Payment and Order records.",
+        "Link Customer (1:N) Order (1:N) OrderItem (N:1) MenuItem; MenuItem (1:N) MenuItemIngredient (N:1) Ingredient; Order (1:0..1) Payment; Customer (1:N) Feedback; and Staff (1:N) Order."
+      ],
+      "concepts": [
+        { "id": "customer", "label": "Customer entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["customer", "customers", "diner", "guest"], "minMembers": 2 },
+        { "id": "order", "label": "Order entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["order", "orders", "customer order"], "minMembers": 2 },
+        { "id": "order-item", "label": "OrderItem join entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["order item", "order_item", "orderitem", "order dish", "dish order", "order_dish", "line item", "order line"], "minMembers": 2 },
+        { "id": "menu-item", "label": "MenuItem entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["menu item", "menu_item", "menuitem", "food item", "dish", "menu"], "minMembers": 2 },
+        { "id": "menu-ingredient", "label": "MenuItemIngredient / Recipe join entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["menu item ingredient", "menu_item_ingredient", "menuitemingredient", "recipe", "recipes", "menu ingredient", "dish ingredient", "ingredient usage", "recipe item"], "minMembers": 2 },
+        { "id": "inventory", "label": "Ingredient / Inventory entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["ingredient", "ingredients", "inventory", "inventory item", "supply", "supplies", "stock"], "minMembers": 2 },
+        { "id": "payment", "label": "Payment entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["payment", "payments", "transaction", "bill", "receipt"], "minMembers": 2 },
+        { "id": "feedback", "label": "Feedback entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["feedback", "review", "reviews", "rating"], "minMembers": 2 },
+        { "id": "staff", "label": "Staff entity", "acceptedNodeTypes": ["erEntity"], "aliases": ["staff", "employee", "employees", "staff member"], "minMembers": 2 }
+      ],
+      "relationships": [
+        { "id": "er-cust-order", "label": "Customer linked to Order", "fromConceptId": "customer", "toConceptId": "order", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-order-item", "label": "Order linked to OrderItem", "fromConceptId": "order", "toConceptId": "order-item", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-menu-item", "label": "MenuItem linked to OrderItem", "fromConceptId": "menu-item", "toConceptId": "order-item", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-menu-recipe", "label": "MenuItem linked to MenuItemIngredient", "fromConceptId": "menu-item", "toConceptId": "menu-ingredient", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-ing-recipe", "label": "Ingredient linked to MenuItemIngredient", "fromConceptId": "inventory", "toConceptId": "menu-ingredient", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-order-pay", "label": "Order linked to Payment", "fromConceptId": "order", "toConceptId": "payment", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-cust-fb", "label": "Customer linked to Feedback", "fromConceptId": "customer", "toConceptId": "feedback", "acceptedTypes": ["er"], "directed": false },
+        { "id": "er-staff-order", "label": "Staff linked to Order", "fromConceptId": "staff", "toConceptId": "order", "acceptedTypes": ["er"], "directed": false }
+      ],
+      "referenceSolution": {
+        "explanation": "Two join tables normalize the schema into 3NF: OrderItem resolves Order ↔ MenuItem (holding quantity and dish status), and MenuItemIngredient resolves MenuItem ↔ Ingredient (holding required ingredient quantities). Staff stays unified via a role column, while Sales Reports are queried directly from Payment and Order records.",
+        "nodes": [
+          {
+            "id": "er-cust",
+            "type": "erEntity",
+            "position": { "x": 40, "y": 40 },
+            "data": {
+              "label": "Customer",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "customer_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "name", "dataType": "varchar(120)" },
+                { "id": "a3", "name": "phone", "dataType": "varchar(24)" }
+              ]
+            }
+          },
+          {
+            "id": "er-order",
+            "type": "erEntity",
+            "position": { "x": 330, "y": 40 },
+            "data": {
+              "label": "Order",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "order_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "customer_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a3", "name": "staff_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a4", "name": "order_type", "dataType": "varchar(16)" },
+                { "id": "a5", "name": "status", "dataType": "varchar(24)" }
+              ]
+            }
+          },
+          {
+            "id": "er-oitem",
+            "type": "erEntity",
+            "position": { "x": 630, "y": 40 },
+            "data": {
+              "label": "OrderItem",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "order_item_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "order_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a3", "name": "menu_item_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a4", "name": "quantity", "dataType": "int" },
+                { "id": "a5", "name": "dish_status", "dataType": "varchar(24)" }
+              ]
+            }
+          },
+          {
+            "id": "er-menu",
+            "type": "erEntity",
+            "position": { "x": 930, "y": 40 },
+            "data": {
+              "label": "MenuItem",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "menu_item_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "name", "dataType": "varchar(120)" },
+                { "id": "a3", "name": "price", "dataType": "decimal(10,2)" },
+                { "id": "a4", "name": "is_available", "dataType": "boolean" }
+              ]
+            }
+          },
+          {
+            "id": "er-fb",
+            "type": "erEntity",
+            "position": { "x": 40, "y": 310 },
+            "data": {
+              "label": "Feedback",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "feedback_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "customer_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a3", "name": "order_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a4", "name": "rating", "dataType": "int" },
+                { "id": "a5", "name": "comment", "dataType": "text" }
+              ]
+            }
+          },
+          {
+            "id": "er-pay",
+            "type": "erEntity",
+            "position": { "x": 330, "y": 320 },
+            "data": {
+              "label": "Payment",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "payment_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "order_id", "dataType": "uuid", "isForeignKey": true },
+                { "id": "a3", "name": "amount", "dataType": "decimal(10,2)" },
+                { "id": "a4", "name": "method", "dataType": "varchar(24)" },
+                { "id": "a5", "name": "paid_at", "dataType": "timestamp" }
+              ]
+            }
+          },
+          {
+            "id": "er-staff",
+            "type": "erEntity",
+            "position": { "x": 630, "y": 320 },
+            "data": {
+              "label": "Staff",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "staff_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "full_name", "dataType": "varchar(120)" },
+                { "id": "a3", "name": "role", "dataType": "varchar(32)" }
+              ]
+            }
+          },
+          {
+            "id": "er-recipe",
+            "type": "erEntity",
+            "position": { "x": 930, "y": 290 },
+            "data": {
+              "label": "MenuItemIngredient",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "menu_item_id", "dataType": "uuid", "isPrimaryKey": true, "isForeignKey": true },
+                { "id": "a2", "name": "ingredient_id", "dataType": "uuid", "isPrimaryKey": true, "isForeignKey": true },
+                { "id": "a3", "name": "quantity_required", "dataType": "decimal(10,2)" }
+              ]
+            }
+          },
+          {
+            "id": "er-inv",
+            "type": "erEntity",
+            "position": { "x": 930, "y": 490 },
+            "data": {
+              "label": "Ingredient",
+              "nodeType": "erEntity",
+              "attributes": [
+                { "id": "a1", "name": "ingredient_id", "dataType": "uuid", "isPrimaryKey": true },
+                { "id": "a2", "name": "name", "dataType": "varchar(120)" },
+                { "id": "a3", "name": "stock_quantity", "dataType": "decimal(10,2)" },
+                { "id": "a4", "name": "unit", "dataType": "varchar(16)" }
+              ]
+            }
+          }
+        ],
+        "edges": [
+          { "id": "e1", "source": "er-cust", "target": "er-order", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+          { "id": "e2", "source": "er-order", "target": "er-oitem", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "one_or_many" } },
+          { "id": "e3", "source": "er-menu", "target": "er-oitem", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+          { "id": "e4", "source": "er-menu", "target": "er-recipe", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "one_or_many" } },
+          { "id": "e5", "source": "er-inv", "target": "er-recipe", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+          { "id": "e6", "source": "er-order", "target": "er-pay", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_one" } },
+          { "id": "e7", "source": "er-cust", "target": "er-fb", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } },
+          { "id": "e8", "source": "er-staff", "target": "er-order", "data": { "relationshipType": "er", "erSourceCardinality": "one_only", "erTargetCardinality": "zero_or_many" } }
+        ]
+      }
+    },
+    {
+      "diagramType": "class",
+      "statement": "A restaurant requires an object-oriented model to manage its daily operations, covering three main areas: Orders, Sales, and Restaurant Records.\n\nOrders: Customers can place dine-in or takeaway orders containing multiple menu items. Chefs and waiters update the status of orders throughout preparation and service. Customers can also provide feedback on their experience.\n\nSales: The restaurant records customer payments, including payment methods and transaction details. The manager uses this information to generate sales reports and monitor financial performance.\n\nRestaurant Records: The restaurant maintains information about staff, menu items, and ingredient inventory. Menu items may require multiple ingredients. The manager is responsible for maintaining these records and monitoring stock availability.",
+      "scopeNote": "Model the classes and relationships across Orders, Sales, and Restaurant Records — including staff specialization, order composition, feedback, payments, and menu ingredients.",
+      "deliverables": [],
+      "hints": [
+        "Organize classes around the three brief areas: Orders (Customer, Order, OrderItem, Feedback), Sales (Payment), and Restaurant Records (Staff hierarchy, MenuItem, Ingredient).",
+        "Model Order -> OrderItem as Composition (line items don't outlive their order), Chef/Waiter/Manager as specializations of Staff, and link MenuItem to its required Ingredients.",
+        "Inherit Chef, Waiter, and Manager from abstract Staff; compose OrderItem in Order; link OrderItem to MenuItem, MenuItem to Ingredient (Aggregation or Association), Order to Payment, and Customer to Order and Feedback."
+      ],
+      "concepts": [
+        { "id": "staff", "label": "Staff base class", "acceptedNodeTypes": ["umlClass"], "aliases": ["staff", "employee", "staffmember", "staff member"], "minMembers": 1 },
+        { "id": "chef", "label": "Chef class", "acceptedNodeTypes": ["umlClass"], "aliases": ["chef", "cook"], "minMembers": 1 },
+        { "id": "waiter", "label": "Waiter class", "acceptedNodeTypes": ["umlClass"], "aliases": ["waiter", "server"], "minMembers": 1 },
+        { "id": "manager", "label": "Manager class", "acceptedNodeTypes": ["umlClass"], "aliases": ["manager", "restaurantmanager", "restaurant manager"], "minMembers": 1 },
+        { "id": "customer", "label": "Customer class", "acceptedNodeTypes": ["umlClass"], "aliases": ["customer", "diner", "guest"], "minMembers": 1 },
+        { "id": "order", "label": "Order class", "acceptedNodeTypes": ["umlClass"], "aliases": ["order", "customerorder"], "minMembers": 1 },
+        { "id": "order-item", "label": "OrderItem class", "acceptedNodeTypes": ["umlClass"], "aliases": ["orderitem", "order item", "dishitem", "orderdish", "lineitem"], "minMembers": 1 },
+        { "id": "menu-item", "label": "MenuItem class", "acceptedNodeTypes": ["umlClass"], "aliases": ["menuitem", "menu item", "fooditem", "dish", "menu"], "minMembers": 1 },
+        { "id": "payment", "label": "Payment class", "acceptedNodeTypes": ["umlClass"], "aliases": ["payment", "transaction", "bill"], "minMembers": 1 },
+        { "id": "feedback", "label": "Feedback class", "acceptedNodeTypes": ["umlClass"], "aliases": ["feedback", "review", "rating"], "minMembers": 1 },
+        { "id": "inventory", "label": "Ingredient / InventoryItem class", "acceptedNodeTypes": ["umlClass"], "aliases": ["ingredient", "ingredients", "inventoryitem", "inventory", "supply", "stock"], "minMembers": 1 }
+      ],
+      "relationships": [
+        { "id": "c-chef-staff", "label": "Chef generalizes Staff", "fromConceptId": "chef", "toConceptId": "staff", "acceptedTypes": ["generalization"], "directed": true },
+        { "id": "c-waiter-staff", "label": "Waiter generalizes Staff", "fromConceptId": "waiter", "toConceptId": "staff", "acceptedTypes": ["generalization"], "directed": true },
+        { "id": "c-mgr-staff", "label": "Manager generalizes Staff", "fromConceptId": "manager", "toConceptId": "staff", "acceptedTypes": ["generalization"], "directed": true },
+        { "id": "c-cust-order", "label": "Customer associates with Order", "fromConceptId": "customer", "toConceptId": "order", "acceptedTypes": ["association"], "directed": false },
+        { "id": "c-cust-fb", "label": "Customer associates with Feedback", "fromConceptId": "customer", "toConceptId": "feedback", "acceptedTypes": ["association"], "directed": false },
+        { "id": "c-order-item", "label": "Order composes OrderItem", "fromConceptId": "order", "toConceptId": "order-item", "acceptedTypes": ["composition"], "directed": true },
+        { "id": "c-item-menu", "label": "OrderItem associates with MenuItem", "fromConceptId": "order-item", "toConceptId": "menu-item", "acceptedTypes": ["association"], "directed": false },
+        { "id": "c-menu-ing", "label": "MenuItem aggregates / references Ingredient", "fromConceptId": "menu-item", "toConceptId": "inventory", "acceptedTypes": ["aggregation", "association"], "directed": false },
+        { "id": "c-order-pay", "label": "Order associates with Payment", "fromConceptId": "order", "toConceptId": "payment", "acceptedTypes": ["association"], "directed": false }
+      ],
+      "referenceSolution": {
+        "explanation": "Chef, Waiter, and Manager inherit from abstract Staff. Customer places Orders and submits Feedback; each Order strictly composes OrderItems and links to Payment. OrderItem references MenuItem, which aggregates shared Ingredients from inventory (so ingredients exist independently of any single dish).",
+        "nodes": [
+          { "id": "c-staff", "type": "umlClass", "position": { "x": 280, "y": 20 }, "data": { "label": "Staff", "nodeType": "umlClass", "classKind": "abstract", "classAttributes": [{ "id": "a1", "visibility": "#", "name": "staffId", "type": "string" }, { "id": "a2", "visibility": "#", "name": "name", "type": "string" }], "classMethods": [] } },
+          { "id": "c-chef", "type": "umlClass", "position": { "x": 40, "y": 195 }, "data": { "label": "Chef", "nodeType": "umlClass", "classKind": "class", "classAttributes": [], "classMethods": [{ "id": "m1", "visibility": "+", "name": "updatePrepStatus", "params": "order: Order", "returnType": "void" }] } },
+          { "id": "c-waiter", "type": "umlClass", "position": { "x": 280, "y": 195 }, "data": { "label": "Waiter", "nodeType": "umlClass", "classKind": "class", "classAttributes": [], "classMethods": [{ "id": "m1", "visibility": "+", "name": "markServed", "params": "order: Order", "returnType": "void" }] } },
+          { "id": "c-mgr", "type": "umlClass", "position": { "x": 540, "y": 195 }, "data": { "label": "Manager", "nodeType": "umlClass", "classKind": "class", "classAttributes": [], "classMethods": [{ "id": "m1", "visibility": "+", "name": "generateSalesReport", "params": "", "returnType": "Report" }] } },
+          { "id": "c-cust", "type": "umlClass", "position": { "x": 40, "y": 395 }, "data": { "label": "Customer", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "name", "type": "string" }], "classMethods": [{ "id": "m1", "visibility": "+", "name": "placeOrder", "params": "", "returnType": "Order" }] } },
+          { "id": "c-fb", "type": "umlClass", "position": { "x": 40, "y": 585 }, "data": { "label": "Feedback", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "rating", "type": "number" }, { "id": "a2", "visibility": "-", "name": "comment", "type": "string" }], "classMethods": [] } },
+          { "id": "c-order", "type": "umlClass", "position": { "x": 280, "y": 395 }, "data": { "label": "Order", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "orderType", "type": "string" }, { "id": "a2", "visibility": "-", "name": "status", "type": "string" }], "classMethods": [{ "id": "m1", "visibility": "+", "name": "updateStatus", "params": "s: string", "returnType": "void" }] } },
+          { "id": "c-pay", "type": "umlClass", "position": { "x": 280, "y": 595 }, "data": { "label": "Payment", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "amount", "type": "number" }, { "id": "a2", "visibility": "-", "name": "method", "type": "string" }, { "id": "a3", "visibility": "-", "name": "transactionRef", "type": "string" }], "classMethods": [] } },
+          { "id": "c-oitem", "type": "umlClass", "position": { "x": 540, "y": 395 }, "data": { "label": "OrderItem", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "quantity", "type": "number" }, { "id": "a2", "visibility": "-", "name": "status", "type": "string" }], "classMethods": [] } },
+          { "id": "c-menu", "type": "umlClass", "position": { "x": 800, "y": 395 }, "data": { "label": "MenuItem", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "name", "type": "string" }, { "id": "a2", "visibility": "-", "name": "price", "type": "number" }], "classMethods": [] } },
+          { "id": "c-inv", "type": "umlClass", "position": { "x": 800, "y": 195 }, "data": { "label": "Ingredient", "nodeType": "umlClass", "classKind": "class", "classAttributes": [{ "id": "a1", "visibility": "-", "name": "name", "type": "string" }, { "id": "a2", "visibility": "-", "name": "stockQuantity", "type": "number" }], "classMethods": [] } }
+        ],
+        "edges": [
+          { "id": "e1", "source": "c-chef", "target": "c-staff", "data": { "relationshipType": "generalization" } },
+          { "id": "e2", "source": "c-waiter", "target": "c-staff", "data": { "relationshipType": "generalization" } },
+          { "id": "e3", "source": "c-mgr", "target": "c-staff", "data": { "relationshipType": "generalization" } },
+          { "id": "e4", "source": "c-cust", "target": "c-order", "data": { "relationshipType": "association" } },
+          { "id": "e5", "source": "c-cust", "target": "c-fb", "data": { "relationshipType": "association" } },
+          { "id": "e6", "source": "c-order", "target": "c-oitem", "data": { "relationshipType": "composition" } },
+          { "id": "e7", "source": "c-oitem", "target": "c-menu", "data": { "relationshipType": "association" } },
+          { "id": "e8", "source": "c-menu", "target": "c-inv", "data": { "relationshipType": "aggregation" } },
+          { "id": "e9", "source": "c-order", "target": "c-pay", "data": { "relationshipType": "association" } },
+          { "id": "e10", "source": "c-mgr", "target": "c-inv", "data": { "relationshipType": "association" } }
+        ]
+      }
+    },
+    {
+      "diagramType": "dfd",
+      "scopeNote": "Trace how order details, kitchen updates, payments, sales reports, menu changes, and inventory updates move across external roles, processes, and data stores.",
+      "deliverables": [],
+      "hints": [
+        "Identify the four external roles (Customer, Chef, Waiter, Manager) and group the system into 3–4 major processing stages (ordering, kitchen & serving, payments/reporting, and operations management).",
+        "Separate persistent data stores (Menu, Orders, Payments, Inventory/Staff) and ensure every read/write passes through a process.",
+        "Customer/Waiter -> Process Order (reads Menu, writes Orders, alerts Chef); Chef & Waiter interact with Prepare & Serve via Orders; Customer -> Process Payment (writes Payments, sends Sales Report to Manager); Manager -> Manage Operations (updates Menu & Inventory)."
+      ],
+      "concepts": [
+        { "id": "customer", "label": "Customer external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["customer", "diner", "guest"] },
+        { "id": "chef", "label": "Chef external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["chef", "kitchen staff", "cook"] },
+        { "id": "waiter", "label": "Waiter external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["waiter", "server"] },
+        { "id": "manager", "label": "Manager external entity", "acceptedNodeTypes": ["dfdExternalEntity"], "aliases": ["manager", "restaurant manager"] },
+        { "id": "order-proc", "label": "Order Processing process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["order", "process order", "place order", "take order", "manage order"] },
+        { "id": "kitchen-proc", "label": "Kitchen & Serving process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["prepare", "kitchen", "serve", "dish status", "order status", "fulfill"] },
+        { "id": "payment-proc", "label": "Payment & Reporting process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["payment", "process payment", "billing", "sales report", "checkout"] },
+        { "id": "admin-proc", "label": "Manage Operations process", "acceptedNodeTypes": ["dfdProcess"], "aliases": ["manage", "operations", "inventory", "menu management", "staff management", "admin"] },
+        { "id": "menu-ds", "label": "Menu data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["menu", "menu items", "food items"] },
+        { "id": "orders-ds", "label": "Orders data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["orders", "order", "order records"] },
+        { "id": "payments-ds", "label": "Payments / Sales data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["payments", "payment", "sales", "transactions", "billing"] },
+        { "id": "inventory-ds", "label": "Staff & Inventory data store", "acceptedNodeTypes": ["dfdDataStore"], "aliases": ["inventory", "staff", "ingredients", "supplies", "records"] }
+      ],
+      "relationships": [
+        { "id": "d-cust-ord", "label": "Customer sends order to Order Processing", "fromConceptId": "customer", "toConceptId": "order-proc", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-menu-ord", "label": "Menu store feeds Order Processing", "fromConceptId": "menu-ds", "toConceptId": "order-proc", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-ord-store", "label": "Order Processing writes to Orders store", "fromConceptId": "order-proc", "toConceptId": "orders-ds", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-ord-chef", "label": "Order Processing dispatches ticket to Chef", "fromConceptId": "order-proc", "toConceptId": "chef", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-chef-kit", "label": "Chef updates Kitchen & Serving process", "fromConceptId": "chef", "toConceptId": "kitchen-proc", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-kit-ord", "label": "Kitchen & Serving updates Orders store", "fromConceptId": "kitchen-proc", "toConceptId": "orders-ds", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-wait-kit", "label": "Waiter interacts with Kitchen & Serving", "fromConceptId": "waiter", "toConceptId": "kitchen-proc", "acceptedTypes": ["data_flow"], "directed": false },
+        { "id": "d-cust-pay", "label": "Customer sends payment to Payment & Reporting", "fromConceptId": "customer", "toConceptId": "payment-proc", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-pay-store", "label": "Payment & Reporting writes to Payments store", "fromConceptId": "payment-proc", "toConceptId": "payments-ds", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-pay-mgr", "label": "Payment & Reporting sends Sales Report to Manager", "fromConceptId": "payment-proc", "toConceptId": "manager", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-mgr-adm", "label": "Manager sends updates to Manage Operations", "fromConceptId": "manager", "toConceptId": "admin-proc", "acceptedTypes": ["data_flow"], "directed": true },
+        { "id": "d-adm-inv", "label": "Manage Operations updates Staff & Inventory store", "fromConceptId": "admin-proc", "toConceptId": "inventory-ds", "acceptedTypes": ["data_flow"], "directed": true }
+      ],
+      "referenceSolution": {
+        "explanation": "Four core processes handle ordering (1.0), kitchen prep & serving (2.0), payments & sales reporting (3.0), and restaurant administration (4.0), routing all reads and writes cleanly through D1 Menu, D2 Orders, D3 Payments, and D4 Staff & Inventory.",
+        "nodes": [
+          { "id": "d-cust", "type": "dfdExternalEntity", "position": { "x": 40, "y": 130 }, "data": { "label": "Customer", "nodeType": "dfdExternalEntity" } },
+          { "id": "d-waiter", "type": "dfdExternalEntity", "position": { "x": 40, "y": 350 }, "data": { "label": "Waiter", "nodeType": "dfdExternalEntity" } },
+          { "id": "d-p1", "type": "dfdProcess", "position": { "x": 310, "y": 80 }, "data": { "label": "Process Order", "nodeType": "dfdProcess", "processNumber": "1.0" } },
+          { "id": "d-p2", "type": "dfdProcess", "position": { "x": 310, "y": 310 }, "data": { "label": "Prepare & Serve", "nodeType": "dfdProcess", "processNumber": "2.0" } },
+          { "id": "d-p3", "type": "dfdProcess", "position": { "x": 310, "y": 510 }, "data": { "label": "Process Payment & Report", "nodeType": "dfdProcess", "processNumber": "3.0" } },
+          { "id": "d-menu", "type": "dfdDataStore", "position": { "x": 600, "y": 20 }, "data": { "label": "Menu", "nodeType": "dfdDataStore", "dataStoreId": "D1" } },
+          { "id": "d-orders", "type": "dfdDataStore", "position": { "x": 600, "y": 200 }, "data": { "label": "Orders", "nodeType": "dfdDataStore", "dataStoreId": "D2" } },
+          { "id": "d-chef", "type": "dfdExternalEntity", "position": { "x": 620, "y": 340 }, "data": { "label": "Chef", "nodeType": "dfdExternalEntity" } },
+          { "id": "d-payments", "type": "dfdDataStore", "position": { "x": 600, "y": 510 }, "data": { "label": "Payments", "nodeType": "dfdDataStore", "dataStoreId": "D3" } },
+          { "id": "d-mgr", "type": "dfdExternalEntity", "position": { "x": 910, "y": 410 }, "data": { "label": "Restaurant Manager", "nodeType": "dfdExternalEntity" } },
+          { "id": "d-p4", "type": "dfdProcess", "position": { "x": 890, "y": 140 }, "data": { "label": "Manage Operations", "nodeType": "dfdProcess", "processNumber": "4.0" } },
+          { "id": "d-inv", "type": "dfdDataStore", "position": { "x": 890, "y": 10 }, "data": { "label": "Staff & Inventory", "nodeType": "dfdDataStore", "dataStoreId": "D4" } }
+        ],
+        "edges": [
+          { "id": "e1", "source": "d-cust", "target": "d-p1", "data": { "relationshipType": "data_flow", "label": "Order Request" } },
+          { "id": "e2", "source": "d-menu", "target": "d-p1", "data": { "relationshipType": "data_flow", "label": "Available Items" } },
+          { "id": "e3", "source": "d-p1", "target": "d-orders", "data": { "relationshipType": "data_flow", "label": "New Order" } },
+          { "id": "e4", "source": "d-p1", "target": "d-chef", "data": { "relationshipType": "data_flow", "label": "Kitchen Ticket" } },
+          { "id": "e5", "source": "d-chef", "target": "d-p2", "data": { "relationshipType": "data_flow", "label": "Dish Status" } },
+          { "id": "e6", "source": "d-p2", "target": "d-orders", "data": { "relationshipType": "data_flow", "label": "Order Progress" } },
+          { "id": "e7", "source": "d-waiter", "target": "d-p2", "data": { "relationshipType": "data_flow", "label": "Served Update" } },
+          { "id": "e8", "source": "d-cust", "target": "d-p3", "data": { "relationshipType": "data_flow", "label": "Payment" } },
+          { "id": "e9", "source": "d-p3", "target": "d-payments", "data": { "relationshipType": "data_flow", "label": "Payment Record" } },
+          { "id": "e10", "source": "d-p3", "target": "d-mgr", "data": { "relationshipType": "data_flow", "label": "Sales Report" } },
+          { "id": "e11", "source": "d-mgr", "target": "d-p4", "data": { "relationshipType": "data_flow", "label": "Staff & Menu Changes" } },
+          { "id": "e12", "source": "d-p4", "target": "d-inv", "data": { "relationshipType": "data_flow", "label": "Inventory & Staff Updates" } },
+          { "id": "e13", "source": "d-p4", "target": "d-menu", "data": { "relationshipType": "data_flow", "label": "Updated Menu" } }
+        ]
+      }
+    }
+  ]
+}

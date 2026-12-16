@@ -13,6 +13,8 @@ import { UmlyLogo } from './ui/UmlyLogo'
 import { getStoredProgress } from '../lib/storage'
 import { UmlCheatsheetModal } from './game/UmlCheatsheetModal'
 import { LEVEL_SUMMARIES } from '../data/levels'
+import { CASE_STUDIES } from '../data/caseStudies'
+import type { PuzzleDiagramType } from '../types/game'
 
 export default function Header() {
   const [totalStars, setTotalStars] = useState(0)
@@ -29,6 +31,20 @@ export default function Header() {
   const currentLevel = currentLevelId
     ? LEVEL_SUMMARIES.find((l) => l.id === currentLevelId)
     : null
+  const matchCaseStudy = pathname.match(/\/case-study\/([^/]+)/)
+  const currentCaseStudyId = matchCaseStudy ? matchCaseStudy[1] : null
+  const currentCaseStudy = currentCaseStudyId
+    ? CASE_STUDIES.find((c) => c.id === currentCaseStudyId)
+    : null
+  const searchDiagram = (routerState.location.search as { diagram?: unknown })
+    ?.diagram
+  const activeCaseStudyDiagram: PuzzleDiagramType | undefined =
+    searchDiagram === 'use_case' ||
+    searchDiagram === 'er' ||
+    searchDiagram === 'class' ||
+    searchDiagram === 'dfd'
+      ? searchDiagram
+      : currentCaseStudy?.diagramType
 
   useEffect(() => {
     const updateStars = () => {
@@ -49,7 +65,7 @@ export default function Header() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 h-14 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)]/95 backdrop-blur-sm px-3 sm:px-8 select-none transition-colors">
+      <header className="sticky top-0 z-40 h-14 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)]/95 backdrop-blur-sm px-3 sm:px-8 select-none transition-colors">
         <div className="h-full max-w-6xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
           {/* Brand & Primary Nav */}
           <div className="flex items-center gap-1.5 sm:gap-3 text-xs text-[var(--text-secondary)] min-w-0">
@@ -138,6 +154,9 @@ export default function Header() {
       <UmlCheatsheetModal
         isOpen={showCheatsheet}
         onClose={() => setShowCheatsheet(false)}
+        defaultDiagramType={
+          currentLevel?.diagramType ?? activeCaseStudyDiagram
+        }
       />
     </>
   )

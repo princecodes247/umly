@@ -5,16 +5,16 @@
   "diagramType": "use_case",
   "difficulty": "Easy",
   "domain": "Public Library",
-  "statement": "A public library wants a self-service kiosk where a Library Member can Borrow Book or Return Book. Both actions always require the system to Scan Library Card first. If a returned book is past its due date, the kiosk may optionally Pay Late Fee. A Librarian can also Restock Returned Books.",
+  "statement": "A public library is rolling out a self-service kiosk in its lobby. Patrons walk up to check out books or return ones they have finished reading. Before either transaction can proceed, the kiosk must verify the patron's library card. Whenever a returned book is overdue, the kiosk offers an option to settle the late fine on the spot. Behind the scenes, library staff use the kiosk to log returned items back onto the shelves.",
   "deliverables": [
-    "Identify the primary and supporting actors.",
-    "Model the core user goals inside the system boundary.",
-    "Distinguish mandatory sub-flows from optional extensions."
+    "Identify the people or roles interacting with the kiosk.",
+    "Place the system's functional goals inside the system boundary.",
+    "Distinguish required sub-steps from conditional ones."
   ],
   "hints": [
-    "Library Member interacts with Borrow Book and Return Book via plain associations.",
-    "Since both Borrow Book and Return Book always require Scan Library Card, draw «include» from each toward Scan Library Card.",
-    "Pay Late Fee only happens conditionally during Return Book, so Pay Late Fee «extend»s Return Book."
+    "Start by listing who interacts with the kiosk and each standalone goal they want to achieve.",
+    "Card verification happens on every checkout and return, whereas paying a fine only happens when a book is overdue — think about which UML relationship fits mandatory vs. conditional flows.",
+    "Draw «include» from both Borrow Book and Return Book to Scan Library Card, and «extend» from Pay Late Fee back to Return Book."
   ],
   "concepts": [
     {
@@ -27,37 +27,37 @@
       "id": "librarian",
       "label": "Librarian actor",
       "acceptedNodeTypes": ["actor"],
-      "aliases": ["librarian", "staff", "clerk", "admin"]
+      "aliases": ["librarian", "library staff", "staff", "clerk", "admin"]
     },
     {
       "id": "borrow",
       "label": "Borrow Book use case",
       "acceptedNodeTypes": ["useCase"],
-      "aliases": ["borrow", "borrow book", "checkout", "check out", "loan book"]
+      "aliases": ["borrow", "borrow book", "checkout", "check out", "check out book", "loan book"]
     },
     {
       "id": "return",
       "label": "Return Book use case",
       "acceptedNodeTypes": ["useCase"],
-      "aliases": ["return", "return book", "check in"]
+      "aliases": ["return", "return book", "check in", "drop off"]
     },
     {
       "id": "scan",
       "label": "Scan Library Card use case",
       "acceptedNodeTypes": ["useCase"],
-      "aliases": ["scan", "scan card", "scan library card", "verify card", "authenticate"]
+      "aliases": ["scan", "scan card", "scan library card", "verify card", "verify library card", "library card", "authenticate"]
     },
     {
       "id": "late-fee",
       "label": "Pay Late Fee use case",
       "acceptedNodeTypes": ["useCase"],
-      "aliases": ["late fee", "pay late fee", "fine", "pay fine", "overdue fee"]
+      "aliases": ["late fee", "pay late fee", "fine", "pay fine", "settle fine", "settle late fine", "overdue fee"]
     },
     {
       "id": "restock",
       "label": "Restock Books use case",
       "acceptedNodeTypes": ["useCase"],
-      "aliases": ["restock", "restock books", "shelve", "inventory"]
+      "aliases": ["restock", "restock books", "shelve", "shelve books", "log returned", "inventory"]
     }
   ],
   "relationships": [

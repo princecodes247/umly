@@ -36,6 +36,23 @@ export interface CaseStudyReferenceEdge {
   data: Record<string, unknown>
 }
 
+export interface CaseStudyDiagramSpec {
+  diagramType: PuzzleDiagramType
+  /** Optional perspective-specific statement override */
+  statement?: string
+  /** Optional short focus note shown for this diagram perspective */
+  scopeNote?: string
+  deliverables: string[]
+  hints: string[]
+  concepts: ConceptRequirement[]
+  relationships: RelationshipRequirement[]
+  referenceSolution: {
+    explanation: string
+    nodes: CaseStudyReferenceNode[]
+    edges: CaseStudyReferenceEdge[]
+  }
+}
+
 export interface CaseStudy {
   id: string
   number: number
@@ -43,8 +60,10 @@ export interface CaseStudy {
   diagramType: PuzzleDiagramType
   difficulty: 'Beginner' | 'Easy' | 'Intermediate' | 'Advanced'
   domain: string
-  /** Full multi-sentence system statement / requirements brief */
+  /** Full multi-sentence / multi-paragraph system statement */
   statement: string
+  /** Optional focus note for the active diagram perspective */
+  scopeNote?: string
   /** High-level deliverables */
   deliverables: string[]
   hints: string[]
@@ -55,6 +74,8 @@ export interface CaseStudy {
     nodes: CaseStudyReferenceNode[]
     edges: CaseStudyReferenceEdge[]
   }
+  /** Optional list of multiple diagram perspectives for a multi-diagram case study */
+  diagrams?: CaseStudyDiagramSpec[]
 }
 
 export interface ConceptCheckResult {
@@ -80,6 +101,7 @@ export interface SyntaxWarning {
 export interface CaseStudyEvaluation {
   score: number // 0-100
   stars: number // 0-3
+  assisted?: boolean
   conceptResults: ConceptCheckResult[]
   relationshipResults: RelationshipCheckResult[]
   syntaxWarnings: SyntaxWarning[]

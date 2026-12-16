@@ -403,9 +403,6 @@ const DfdBaseNode = memo(
 
         {kind === 'dfdExternalEntity' && (
           <div className="w-full h-full flex flex-col items-center justify-center px-3 py-2 relative">
-            <span className="text-[8.5px] font-mono uppercase tracking-wider text-[var(--text-tertiary)] leading-none mb-1">
-              External
-            </span>
             {labelElement}
             {nodeData.physicalImpl && (
               <span className="text-[9px] font-mono text-[var(--text-tertiary)] leading-tight truncate max-w-full mt-0.5">
