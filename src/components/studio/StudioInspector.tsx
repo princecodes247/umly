@@ -1433,7 +1433,17 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                                 ? 'Actor'
                                 : n.type === 'useCase'
                                   ? 'Use Case'
-                                  : 'Note'
+                                  : n.type === 'umlClass'
+                                    ? 'Class'
+                                    : n.type === 'erEntity'
+                                      ? 'Entity'
+                                      : n.type === 'dfdProcess'
+                                        ? 'Process'
+                                        : n.type === 'dfdDataStore'
+                                          ? 'Data Store'
+                                          : n.type === 'dfdExternalEntity'
+                                            ? 'External Entity'
+                                            : 'Note'
                             return (
                               <option key={n.id} value={n.id}>
                                 {name} ({typeLabel})
@@ -1501,7 +1511,17 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                                 ? 'Actor'
                                 : n.type === 'useCase'
                                   ? 'Use Case'
-                                  : 'Note'
+                                  : n.type === 'umlClass'
+                                    ? 'Class'
+                                    : n.type === 'erEntity'
+                                      ? 'Entity'
+                                      : n.type === 'dfdProcess'
+                                        ? 'Process'
+                                        : n.type === 'dfdDataStore'
+                                          ? 'Data Store'
+                                          : n.type === 'dfdExternalEntity'
+                                            ? 'External Entity'
+                                            : 'Note'
                             return (
                               <option key={n.id} value={n.id}>
                                 {name} ({typeLabel})
@@ -1632,8 +1652,43 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 )}
                 {edgeData.relationshipType === 'generalization' && (
                   <span>
-                    <strong>Generalization</strong>: Inheritance (hollow
-                    triangle from Child → Parent).
+                    <strong>Generalization</strong>: Inheritance / &ldquo;is-a&rdquo;
+                    specialization (solid line with hollow triangle from Child →
+                    Parent).
+                  </span>
+                )}
+                {edgeData.relationshipType === 'realization' && (
+                  <span>
+                    <strong>Realization</strong>: Class implements an interface
+                    contract (dashed line with hollow triangle from Class →
+                    Interface).
+                  </span>
+                )}
+                {edgeData.relationshipType === 'aggregation' && (
+                  <span>
+                    <strong>Aggregation</strong>: Shared &ldquo;has-a&rdquo;
+                    container relationship where parts can exist independently
+                    of the whole (hollow diamond).
+                  </span>
+                )}
+                {edgeData.relationshipType === 'composition' && (
+                  <span>
+                    <strong>Composition</strong>: Strict lifecycle ownership
+                    where parts cannot exist independently of the whole (filled
+                    diamond).
+                  </span>
+                )}
+                {edgeData.relationshipType === 'dependency' && (
+                  <span>
+                    <strong>Dependency</strong>: Temporary usage, parameter, or
+                    service reference (dashed open arrow from Client → Target).
+                  </span>
+                )}
+                {edgeData.relationshipType === 'data_flow' && (
+                  <span>
+                    <strong>Data Flow</strong>: Movement of data between
+                    external entities, processes, and data stores (directed
+                    arrow labeled with a data noun).
                   </span>
                 )}
                 {edgeData.relationshipType === 'er' && (
@@ -1646,11 +1701,16 @@ export const StudioInspector: React.FC<StudioInspectorProps> = ({
                 )}
                 {(!edgeData.relationshipType ||
                   edgeData.relationshipType === 'association') && (
-                    <span>
-                      <strong>Association</strong>: Direct communication between
-                      Actor and Use Case (solid line).
-                    </span>
-                  )}
+                  <span>
+                    <strong>Association</strong>:{' '}
+                    {allNodes.find((n) => n.id === activeEdge.source)?.type ===
+                      'umlClass' ||
+                    allNodes.find((n) => n.id === activeEdge.target)?.type ===
+                      'umlClass'
+                      ? 'Structural relationship between two classes (solid line, optionally labeled with multiplicities at each end).'
+                      : 'Direct communication between Actor and Use Case (solid line).'}
+                  </span>
+                )}
               </div>
             </div>
           </div>

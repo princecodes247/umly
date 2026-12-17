@@ -2219,6 +2219,96 @@ export const UmlEdge = memo(
                         </>
                       )}
 
+                      {/* Quick Class Multiplicity presets on Association / Aggregation / Composition */}
+                      {(sourceNode?.type === 'umlClass' ||
+                        targetNode?.type === 'umlClass') &&
+                        (relationshipType === 'association' ||
+                          relationshipType === 'aggregation' ||
+                          relationshipType === 'composition') && (
+                          <>
+                            {(
+                              [
+                                {
+                                  label: '1:1',
+                                  src: '1',
+                                  tgt: '1',
+                                  title: 'Multiplicity 1 to 1',
+                                },
+                                {
+                                  label: '1:0..1',
+                                  src: '1',
+                                  tgt: '0..1',
+                                  title: 'Multiplicity 1 to 0..1',
+                                },
+                                {
+                                  label: '1:*',
+                                  src: '1',
+                                  tgt: '0..*',
+                                  title: 'Multiplicity 1 to 0..*',
+                                },
+                                {
+                                  label: '1:1..*',
+                                  src: '1',
+                                  tgt: '1..*',
+                                  title: 'Multiplicity 1 to 1..*',
+                                },
+                                {
+                                  label: '*:*',
+                                  src: '*',
+                                  tgt: '*',
+                                  title: 'Multiplicity * to *',
+                                },
+                              ] as const
+                            ).map((preset) => {
+                              const isActive =
+                                data?.sourceMultiplicity === preset.src &&
+                                data?.targetMultiplicity === preset.tgt
+                              return (
+                                <button
+                                  key={preset.label}
+                                  type="button"
+                                  title={
+                                    isActive
+                                      ? `${preset.title} (click to clear)`
+                                      : preset.title
+                                  }
+                                  onPointerDown={(e) => e.stopPropagation()}
+                                  onMouseDown={(e) => e.stopPropagation()}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setEdges((eds) =>
+                                      eds.map((edge) =>
+                                        edge.id === id
+                                          ? {
+                                              ...edge,
+                                              data: {
+                                                ...edge.data,
+                                                sourceMultiplicity: isActive
+                                                  ? ''
+                                                  : preset.src,
+                                                targetMultiplicity: isActive
+                                                  ? ''
+                                                  : preset.tgt,
+                                              },
+                                            }
+                                          : edge
+                                      )
+                                    )
+                                  }}
+                                  className={`px-1.5 py-0.5 rounded-[4px] font-mono text-[10px] transition-colors cursor-pointer ${
+                                    isActive
+                                      ? 'bg-[var(--selection-bg)] text-[var(--primary-btn)] font-semibold'
+                                      : 'text-[var(--text-secondary)] hover:bg-[var(--hover-bg)] hover:text-[var(--text-primary)]'
+                                  }`}
+                                >
+                                  {preset.label}
+                                </button>
+                              )
+                            })}
+                            <div className="h-3.5 w-px bg-[var(--border-subtle)] mx-0.5" />
+                          </>
+                        )}
+
                       <button
                         type="button"
                         title="Flip connection direction (swap source & target)"
