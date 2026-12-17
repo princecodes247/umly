@@ -685,7 +685,7 @@ export function CaseStudyBriefPanel({
             >
               Submit Model
             </button>
-            {canCompareReference && (
+            {canCompareReference ? (
               <button
                 type="button"
                 onClick={onToggleReference}
@@ -693,15 +693,16 @@ export function CaseStudyBriefPanel({
               >
                 {showReference ? 'Hide Reference' : 'Compare Reference'}
               </button>
-            )}
-            {!isCustom && !canCompareReference && attempts >= 1 && (
-              <button
-                type="button"
-                onClick={onRequestRevealReference}
-                className="w-full text-[11px] font-medium text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] transition-colors py-0.5 cursor-pointer"
-              >
-                Stuck? Reveal reference (0★)
-              </button>
+            ) : (
+              !isCustom && (
+                <button
+                  type="button"
+                  onClick={onRequestRevealReference}
+                  className="w-full px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
+                >
+                  View Reference Solution
+                </button>
+              )
             )}
           </>
         ) : (
@@ -733,14 +734,13 @@ export function CaseStudyBriefPanel({
                 {showReference ? 'Hide Reference' : 'Compare Reference'}
               </button>
             ) : (
-              !isCustom &&
-              attempts >= 1 && (
+              !isCustom && (
                 <button
                   type="button"
                   onClick={onRequestRevealReference}
-                  className="w-full text-[11px] font-medium text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] transition-colors py-0.5 cursor-pointer"
+                  className="w-full px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
                 >
-                  Stuck? Reveal reference (0★)
+                  View Reference Solution
                 </button>
               )
             )}

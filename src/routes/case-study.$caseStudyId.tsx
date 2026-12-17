@@ -642,15 +642,22 @@ function CaseStudyWorkspace({
             Exit Compare
           </button>
         ) : (
-          !isCustom &&
-          (hasPassed || revealedReference) && (
+          !isCustom && (
             <button
               type="button"
-              onClick={handleToggleReference}
+              onClick={
+                hasPassed || revealedReference
+                  ? handleToggleReference
+                  : () => setShowRevealConfirm(true)
+              }
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--hover-bg)] transition-colors cursor-pointer"
             >
               <Columns2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Compare Reference</span>
+              <span className="hidden sm:inline">
+                {hasPassed || revealedReference
+                  ? 'Compare Reference'
+                  : 'View Reference'}
+              </span>
             </button>
           )
         )}
